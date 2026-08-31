@@ -85,3 +85,17 @@ for these concepts.
   working Go toolchain; report that limitation rather than claiming Go tests
   passed.
 - Never expose secrets or add routing, NAT, or forwarding behavior.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live as local markdown under `docs/features/`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five canonical triage roles use the default label strings. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `docs/CONTEXT.md` plus `docs/adr/`. See `docs/agents/domain.md`.
