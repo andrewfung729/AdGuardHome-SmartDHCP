@@ -1,4 +1,4 @@
-import { createSignal, createMemo, Show } from 'solid-js';
+import { createSignal, Show } from 'solid-js';
 import cn from 'clsx';
 
 import intl from 'panel/common/intl';
@@ -52,7 +52,7 @@ export const TemplatesTab = () => {
         setConfirmDelete(null);
     };
 
-    const columns = createMemo<TableColumn<Template>[]>(() => [
+    const columns = (): TableColumn<Template>[] => [
         {
             key: 'id',
             header: {
@@ -143,40 +143,49 @@ export const TemplatesTab = () => {
             accessor: 'id',
             sortable: false,
             width: 96,
-            render: (_value: unknown, row: Template) => (
-                <div class={theme.table.cell}>
-                    <div class={theme.table.cellValue}>
-                        <div class={cn(theme.table.cellActions, s.templateActions)}>
-                            <button
-                                type="button"
-                                class={theme.table.action}
-                                onClick={() => handleEdit(row)}
-                                aria-label={intl.getMessage('dhcp_smart_template_edit')}
-                                data-testid={`smart-template-edit-${row.id}`}
-                                data-table-action
-                            >
-                                <Icon icon="edit" color="gray" />
-                            </button>
-                            <button
-                                type="button"
-                                class={cn(theme.table.action, theme.table.action_danger)}
-                                onClick={() => setConfirmDelete(row)}
-                                disabled={
-                                    smartDhcpState.defaultTemplate === row.id ||
-                                    isReferenced(row.id)
-                                }
-                                aria-label={intl.getMessage('dhcp_smart_template_delete')}
-                                data-testid={`smart-template-delete-${row.id}`}
-                                data-table-action
-                            >
-                                <Icon icon="delete" color="red" />
-                            </button>
+            render: (_value: unknown, row: Template) => {
+                const isDefault = smartDhcpState.defaultTemplate === row.id;
+                const isReferencedByPolicy = isReferenced(row.id);
+                const isDeleteDisabled = isDefault || isReferencedByPolicy;
+                const deleteTitle = isDeleteDisabled
+                    ? isDefault
+                        ? intl.getMessage('dhcp_smart_template_delete_default')
+                        : intl.getMessage('dhcp_smart_template_delete_referenced')
+                    : intl.getMessage('dhcp_smart_template_delete');
+
+                return (
+                    <div class={theme.table.cell}>
+                        <div class={theme.table.cellValue}>
+                            <div class={cn(theme.table.cellActions, s.templateActions)}>
+                                <button
+                                    type="button"
+                                    class={theme.table.action}
+                                    onClick={() => handleEdit(row)}
+                                    aria-label={intl.getMessage('dhcp_smart_template_edit')}
+                                    data-testid={`smart-template-edit-${row.id}`}
+                                    data-table-action
+                                >
+                                    <Icon icon="edit" color="gray" />
+                                </button>
+                                <button
+                                    type="button"
+                                    class={cn(theme.table.action, theme.table.action_danger)}
+                                    onClick={() => setConfirmDelete(row)}
+                                    disabled={isDeleteDisabled}
+                                    title={deleteTitle}
+                                    aria-label={deleteTitle}
+                                    data-testid={`smart-template-delete-${row.id}`}
+                                    data-table-action
+                                >
+                                    <Icon icon="delete" color="red" />
+                                </button>
+                            </div>
                         </div>
                     </div>
-                </div>
-            ),
+                );
+            },
         },
-    ]);
+    ];
 
     return (
         <div>

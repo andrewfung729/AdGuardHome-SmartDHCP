@@ -2,6 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent, screen, waitFor } from '@solidjs/testing-library';
 import { HashRouter, Route } from '@solidjs/router';
 
+type MockSmartDhcpState = {
+    enabled: boolean;
+    policies: { mac: string; template: string }[];
+    orphanPolicies: { mac: string; template: string }[];
+};
+
 type MockDhcpState = {
     processing: boolean;
     processingStatus: boolean;
@@ -37,6 +43,12 @@ type MockDhcpState = {
 };
 
 const mocks = vi.hoisted(() => {
+    const smartDhcpState: MockSmartDhcpState = {
+        enabled: false,
+        policies: [],
+        orphanPolicies: [],
+    };
+
     const makeMockState = (): MockDhcpState => ({
         processing: false,
         processingStatus: false,
@@ -74,6 +86,7 @@ const mocks = vi.hoisted(() => {
     return {
         makeMockState,
         dhcpState: makeMockState() as MockDhcpState,
+        smartDhcpState,
         toggleDhcp: vi.fn(),
         addStaticLease: vi.fn(),
         updateStaticLease: vi.fn(),
@@ -93,6 +106,15 @@ vi.mock('panel/stores/dhcp', () => ({
     resetDhcpLeases: mocks.resetDhcpLeases,
     toggleLeaseModal: mocks.toggleLeaseModal,
     getDhcpStatus: mocks.getDhcpStatus,
+}));
+
+vi.mock('panel/stores/smartDhcp', () => ({
+    get smartDhcpState() {
+        return mocks.smartDhcpState;
+    },
+    getSmartDhcpStatus: vi.fn(),
+    addPolicy: vi.fn(),
+    deletePolicy: vi.fn(),
 }));
 
 vi.mock('panel/common/intl', () => ({
@@ -115,6 +137,12 @@ describe('LeasesPage', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         mocks.dhcpState = mocks.makeMockState();
+        mocks.smartDhcpState = {
+            enabled: false,
+            policies: [],
+            orphanPolicies: [],
+        };
+        window.location.hash = '#/';
     });
 
     it('shows the disabled-DHCP banner when DHCP is disabled and available', () => {

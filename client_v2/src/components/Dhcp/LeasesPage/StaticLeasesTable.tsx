@@ -1,4 +1,4 @@
-import { createSignal, createMemo, Show } from 'solid-js';
+import { createSignal, Show } from 'solid-js';
 import cn from 'clsx';
 
 import intl from 'panel/common/intl';
@@ -64,7 +64,7 @@ export const StaticLeasesTable = (props: Props) => {
 
     const showSmartColumn = () => !!props.smartEnabled;
 
-    const columns = createMemo<TableColumn<StaticLease>[]>(() => {
+    const columns = (): TableColumn<StaticLease>[] => {
         const base: TableColumn<StaticLease>[] = [
             {
                 key: 'mac',
@@ -218,39 +218,44 @@ export const StaticLeasesTable = (props: Props) => {
                                 <Dropdown
                                     menu={
                                         <div class={theme.dropdown.menu}>
-                                            <div
+                                            <button
+                                                type="button"
                                                 class={theme.dropdown.item}
                                                 onClick={() => handleEdit(row)}
                                             >
                                                 {intl.getMessage('edit_table_action')}
-                                            </div>
-                                            <div
+                                            </button>
+                                            <button
+                                                type="button"
                                                 class={theme.dropdown.item}
-                                                onClick={() => handleRefresh()}
+                                                onClick={handleRefresh}
                                             >
                                                 {intl.getMessage('refresh_btn')}
-                                            </div>
+                                            </button>
                                             <Show when={showSmartColumn()}>
-                                                <div
+                                                <button
+                                                    type="button"
                                                     class={theme.dropdown.item}
                                                     onClick={() => handleAssign(row)}
                                                 >
                                                     {intl.getMessage(
                                                         'dhcp_smart_assign_template',
                                                     )}
-                                                </div>
+                                                </button>
                                                 <Show when={hasPolicy}>
-                                                    <div
+                                                    <button
+                                                        type="button"
                                                         class={theme.dropdown.item}
                                                         onClick={() => handleRemovePolicy(row)}
                                                     >
                                                         {intl.getMessage(
                                                             'dhcp_smart_remove_policy',
                                                         )}
-                                                    </div>
+                                                    </button>
                                                 </Show>
                                             </Show>
-                                            <div
+                                            <button
+                                                type="button"
                                                 class={cn(
                                                     theme.dropdown.item,
                                                     theme.dropdown.item_danger,
@@ -258,7 +263,7 @@ export const StaticLeasesTable = (props: Props) => {
                                                 onClick={() => handleDelete(row)}
                                             >
                                                 {intl.getMessage('remove')}
-                                            </div>
+                                            </button>
                                         </div>
                                     }
                                     position="bottomRight"
@@ -285,7 +290,7 @@ export const StaticLeasesTable = (props: Props) => {
         });
 
         return base;
-    });
+    };
 
     return (
         <Table

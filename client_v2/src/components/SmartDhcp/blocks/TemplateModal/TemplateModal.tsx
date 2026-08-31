@@ -71,7 +71,7 @@ export const TemplateModal = (props: Props) => {
         }
         const isEdit = !!props.template && props.template.id === trimmed;
         if (!isEdit && props.existingIds.some((x) => x === trimmed)) {
-            setIdError(intl.getMessage('dhcp_smart_template_id'));
+            setIdError(intl.getMessage('dhcp_smart_template_id_duplicate'));
             return;
         }
         setIdError('');

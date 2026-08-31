@@ -21,6 +21,10 @@ export const OrphansTab = () => {
 
     return (
         <div class={s.tabContent}>
+            <div class={s.tabDescription}>
+                {intl.getMessage('dhcp_smart_orphans_desc')}
+            </div>
+
             <Show when={smartDhcpState.orphanPolicies.length > 0}>
                 <Banner
                     variant="warning"

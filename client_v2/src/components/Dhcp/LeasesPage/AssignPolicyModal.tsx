@@ -1,4 +1,4 @@
-import { createSignal, createEffect, createMemo, Show } from 'solid-js';
+import { createSignal, createEffect, Show } from 'solid-js';
 
 import intl from 'panel/common/intl';
 import theme from 'panel/lib/theme';
@@ -25,13 +25,11 @@ export const AssignPolicyModal = (props: Props) => {
         }
     });
 
-    const templateOptions = createMemo(() =>
-        smartDhcpState.templates.map((t) => ({ value: t.id, label: t.id })),
-    );
+    const templateOptions = () =>
+        smartDhcpState.templates.map((t) => ({ value: t.id, label: t.id }));
 
-    const selectedOption = createMemo(() =>
-        templateOptions().find((o) => o.value === templateId()),
-    );
+    const selectedOption = () =>
+        templateOptions().find((o) => o.value === templateId());
 
     const handleSubmit = () => {
         if (templateId()) props.onSubmit(templateId());
@@ -57,6 +55,9 @@ export const AssignPolicyModal = (props: Props) => {
                 </div>
                 <Show when={templateOptions().length > 0}>
                     <div class={theme.form.input}>
+                        <div class={theme.text.t3}>
+                            {intl.getMessage('dhcp_smart_policy_template')}
+                        </div>
                         <Select
                             options={templateOptions()}
                             value={selectedOption()}

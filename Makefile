@@ -35,6 +35,13 @@ REVISION = $${REVISION:-$$(git rev-parse --short HEAD)}
 SIGN = 1
 VERSION = v0.0.0
 
+# Defaults for the `run` target.  ADGH_WORK_DIR is where AdGuard Home looks for
+# (and writes) its config and data; ADGH_CONFIG is the config path, resolved
+# against ADGH_WORK_DIR when not absolute.  If the config file does not exist,
+# AdGuard Home starts the first-run install wizard.
+ADGH_CONFIG = AdGuardHome.yaml
+ADGH_WORK_DIR = .
+
 # Macros for the build-release target.  If FRONTEND_PREBUILT is 0, the default,
 # the macro $(BUILD_RELEASE_DEPS_$(FRONTEND_PREBUILT)) expands into
 # BUILD_RELEASE_DEPS_0, and so both frontend and backend dependencies are
@@ -120,6 +127,16 @@ go-fuzz:      ; $(ENV)          "$(SHELL)"    ./scripts/make/go-fuzz.sh
 go-lint:      ; $(ENV)          "$(SHELL)"    ./scripts/make/go-lint.sh
 go-test:      ; $(ENV) RACE='1' "$(SHELL)"    ./scripts/make/go-test.sh
 go-upd-tools: ; $(ENV)          "$(SHELL)"    ./scripts/make/go-upd-tools.sh
+
+# Run the built AdGuard Home binary against the local working directory.  Builds
+# the backend first; the frontend is expected to be served by the webpack dev
+# server (see client_v2/AGENTS.md) or already embedded via a prior `make build`.
+# Override the config or work directory with ADGH_CONFIG and ADGH_WORK_DIR.
+.PHONY: run
+run: go-build
+	$(ENV_MISC) ./AdGuardHome \
+		--config "$(ADGH_CONFIG)" \
+		--work-dir "$(ADGH_WORK_DIR)"
 
 .PHONY: go-check
 go-check: go-lint go-test
