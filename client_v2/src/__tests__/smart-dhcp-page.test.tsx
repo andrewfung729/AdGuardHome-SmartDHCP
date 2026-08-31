@@ -111,13 +111,28 @@ describe('SmartDhcp page', () => {
         expect(screen.getByTestId('smart-dhcp-invalid-banner')).toBeInTheDocument();
     });
 
-    it('toggles Smart DHCP on via the enable switch', () => {
+    it('toggles Smart DHCP on via the enable switch after confirming the warning', () => {
         renderPage();
         const toggle = screen.getByRole('checkbox');
         fireEvent.click(toggle);
+
+        expect(screen.getByText('dhcp_smart_enable_confirm_title')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'enable' }));
+
         expect(mocks.setSmartDhcpGlobal).toHaveBeenCalledWith(
             expect.objectContaining({ enabled: true }),
         );
+    });
+
+    it('does not enable Smart DHCP when the enable confirmation is cancelled', () => {
+        renderPage();
+        const toggle = screen.getByRole('checkbox');
+        fireEvent.click(toggle);
+
+        fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
+
+        expect(mocks.setSmartDhcpGlobal).not.toHaveBeenCalled();
     });
 
     it('renders templates in the templates tab and the add button', () => {

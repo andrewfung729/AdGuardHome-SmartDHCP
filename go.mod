@@ -1,6 +1,6 @@
 module github.com/AdguardTeam/AdGuardHome
 
-go 1.26.6
+go 1.27.0
 
 require (
 	github.com/AdguardTeam/dnscrypt v0.0.2

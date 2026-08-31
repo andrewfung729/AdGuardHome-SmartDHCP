@@ -1,4 +1,4 @@
-import { createMemo, createSignal, Show } from 'solid-js';
+import { createSignal, Show } from 'solid-js';
 import cn from 'clsx';
 
 import intl from 'panel/common/intl';
@@ -21,6 +21,7 @@ type LeaseData = {
     mac: string;
     ip: string;
     hostname: string;
+    template?: string;
 };
 
 export const StaticLeasesTab = () => {
@@ -28,7 +29,14 @@ export const StaticLeasesTab = () => {
     const [assignLease, setAssignLease] = createSignal<LeaseData | null>(null);
     const [confirmRemovePolicy, setConfirmRemovePolicy] = createSignal<LeaseData | null>(null);
 
-    const isAddDisabled = createMemo(() => !dhcpState.enabled || !dhcpState.v4?.range_start);
+    const isAddDisabled = () => !dhcpState.enabled || !dhcpState.v4?.range_start;
+
+    const hasPolicyForDelete = () => {
+        const lease = confirmDeleteLease();
+        return lease && smartDhcpState.enabled
+            ? smartDhcpState.policies.some((p) => p.mac.toLowerCase() === lease.mac.toLowerCase())
+            : false;
+    };
 
     const handleAddStaticLease = () => {
         toggleLeaseModal('ADD_LEASE');
@@ -119,7 +127,7 @@ export const StaticLeasesTab = () => {
                             {intl.getMessage('delete_confirm_desc', {
                                 ip: confirmDeleteLease()?.ip,
                             })}
-                            <Show when={smartDhcpState.enabled}>
+                            <Show when={hasPolicyForDelete()}>
                                 <br />
                                 {intl.getMessage('dhcp_smart_lease_delete_warning')}
                             </Show>

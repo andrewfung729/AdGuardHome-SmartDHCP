@@ -7,6 +7,7 @@ import { Breadcrumbs } from 'panel/common/ui/Breadcrumbs';
 import { Tabs } from 'panel/common/ui/Tabs';
 import { Banner } from 'panel/common/ui/Banner';
 import { SettingRow } from 'panel/common/ui/SettingRow';
+import { ConfirmDialog } from 'panel/common/ui/ConfirmDialog';
 import { Select } from 'panel/common/controls/Select';
 import { PageLoader } from 'panel/common/ui/Loader';
 import { RoutePath } from 'panel/components/Routes/Paths';
@@ -29,6 +30,7 @@ const SMART_TABS = {
 
 export const SmartDhcp = () => {
     const [activeTab, setActiveTab] = createSignal<string>(SMART_TABS.TEMPLATES);
+    const [confirmEnable, setConfirmEnable] = createSignal(false);
 
     onMount(() => {
         getSmartDhcpStatus();
@@ -55,7 +57,20 @@ export const SmartDhcp = () => {
     );
 
     const handleToggle = (checked: boolean) => {
+        if (checked && !smartDhcpState.enabled) {
+            setConfirmEnable(true);
+            return;
+        }
         setSmartDhcpGlobal({ enabled: checked });
+    };
+
+    const handleConfirmEnable = () => {
+        setConfirmEnable(false);
+        setSmartDhcpGlobal({ enabled: true });
+    };
+
+    const handleCancelEnable = () => {
+        setConfirmEnable(false);
     };
 
     const handleDefaultChange = (option: { value: string }) => {
@@ -165,6 +180,18 @@ export const SmartDhcp = () => {
                             },
                         ]}
                     />
+
+                    <Show when={confirmEnable()}>
+                        <ConfirmDialog
+                            title={intl.getMessage('dhcp_smart_enable_confirm_title')}
+                            text={intl.getMessage('dhcp_smart_enable_confirm_desc')}
+                            buttonText={intl.getMessage('enable')}
+                            cancelText={intl.getMessage('cancel')}
+                            buttonVariant="primary"
+                            onConfirm={handleConfirmEnable}
+                            onClose={handleCancelEnable}
+                        />
+                    </Show>
                 </Show>
             </div>
         </div>

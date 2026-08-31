@@ -113,10 +113,16 @@ Implemented the Smart DHCP frontend UI in `client_v2`.
   actions wired through `AssignPolicyModal`; `LeasesPage` shows an orphan
   warning banner; the delete-lease confirm warns about orphaning.
 - **06.5 Tests**: `src/__tests__/smart-dhcp-store.test.ts`,
-  `smart-dhcp-page.test.tsx`, and `static-leases-smart.test.tsx` cover the store
-  actions, page status/banners/tabs, and the static-leases Smart DHCP column.
-  `pnpm run check` (lint + typecheck + 746 tests) passes.
+  `smart-dhcp-page.test.tsx`, `static-leases-smart.test.tsx`, and
+  `static-leases-table.test.tsx` cover the store actions, page
+  status/banners/tabs, enable confirmation, and the static-leases Smart DHCP
+  column. `pnpm run check` (lint + typecheck + 747 unit tests) and
+  `pnpm run translations:check` pass.
+  `client_v2/tests/e2e/smart-dhcp.spec.ts` adds Playwright coverage for the
+  status chip, invalid banner, enable confirmation, default/referenced template
+  deletion constraints, policy/orphan tabs, template creation, and the
+  per-reservation orphan warning on the Static Leases page.
 
-A Playwright e2e spec and live-instance verification are left to the operator
-since this environment has no running AdGuard Home backend; the unit and
-component tests cover the UI behavior contract.
+Live-instance verification is left to the operator since this environment has
+no running AdGuard Home backend; the unit, component, and e2e specs cover the
+UI behavior contract.
