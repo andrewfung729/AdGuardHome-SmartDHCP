@@ -70,6 +70,16 @@ type v4Server struct {
 	// packet path loads it atomically and never observes a partially built
 	// manager.
 	smartManager atomic.Pointer[smartdhcp.Manager]
+
+	// smartValid reports whether the last rebuild of the Smart DHCP Manager
+	// succeeded.  It is false when the installed Smart DHCP configuration is
+	// semantically invalid.  It must be read and written with leasesLock held.
+	smartValid bool
+
+	// smartOrphans is the list of Device DHCP Policies whose canonical MAC has
+	// no matching DHCP Reservation, as reported by the last rebuild.  It must
+	// be read and written with leasesLock held.
+	smartOrphans []smartdhcp.DeviceDHCPPolicy
 }
 
 func (s *v4Server) enabled() (ok bool) {
@@ -1561,6 +1571,8 @@ func (s *v4Server) staticReservationMACs() (macs []net.HardwareAddr) {
 // report is logged.  A disabled configuration clears the Manager.
 func (s *v4Server) rebuildSmartManager() {
 	if s.smartConf == nil {
+		s.smartValid = true
+		s.smartOrphans = nil
 		s.smartManager.Store(nil)
 
 		return
@@ -1570,8 +1582,16 @@ func (s *v4Server) rebuildSmartManager() {
 	if err != nil {
 		log.Error("dhcpv4: smart dhcp configuration: %s", err)
 
+		// Leave the previous Manager in place but record that the current
+		// configuration is invalid so the status endpoint can report it.
+		s.smartValid = false
+		s.smartOrphans = nil
+
 		return
 	}
+
+	s.smartValid = true
+	s.smartOrphans = slices.Clone(report.OrphanPolicies)
 
 	for _, p := range report.OrphanPolicies {
 		log.Info("dhcpv4: smart dhcp policy is orphaned: mac=%s", p.MAC)
@@ -1584,4 +1604,75 @@ func (s *v4Server) rebuildSmartManager() {
 	}
 
 	s.smartManager.Store(manager)
+}
+
+// smartSnapshot returns a consistent point-in-time copy of the installed Smart
+// DHCP configuration, the runtime validity flag, the orphan policies, and the
+// current DHCP Reservation MACs.  It is safe for concurrent use.
+func (s *v4Server) smartSnapshot() (snap smartSnapshot) {
+	s.leasesLock.Lock()
+	defer s.leasesLock.Unlock()
+
+	if s.smartConf != nil {
+		snap.config = cloneSmartConfig(*s.smartConf)
+		snap.enabled = s.smartConf.Enabled
+	} else {
+		snap.enabled = false
+	}
+
+	snap.valid = s.smartValid
+	snap.orphans = slices.Clone(s.smartOrphans)
+	snap.reservMAC = s.staticReservationMACs()
+
+	return snap
+}
+
+// applySmartConfig replaces the installed Smart DHCP configuration with cfg,
+// rebuilds the runtime Manager, and returns the build report.  It is safe for
+// concurrent use.  A semantically invalid cfg is rejected without changing the
+// installed configuration or the runtime Manager.
+func (s *v4Server) applySmartConfig(cfg smartdhcp.Config) (report smartdhcp.BuildReport, err error) {
+	s.leasesLock.Lock()
+	defer s.leasesLock.Unlock()
+
+	if err = cfg.Validate(); err != nil {
+		return report, err
+	}
+
+	if s.smartConf == nil {
+		// No Smart DHCP subtree has ever been installed; allocate one that the
+		// runtime and the status endpoint share with s.conf.Smart.
+		s.smartConf = &cfg
+	} else {
+		*s.smartConf = cloneSmartConfig(cfg)
+	}
+
+	s.rebuildSmartManager()
+
+	return smartSnapshotBuildReport(s), nil
+}
+
+// cloneSmartConfig returns a deep copy of cfg so that callers cannot mutate the
+// installed configuration through shared slices.
+func cloneSmartConfig(cfg smartdhcp.Config) smartdhcp.Config {
+	templates := make([]smartdhcp.ClientTemplate, len(cfg.Templates))
+	for i, t := range cfg.Templates {
+		templates[i] = t
+		templates[i].DNSServers = slices.Clone(t.DNSServers)
+	}
+
+	return smartdhcp.Config{
+		Enabled:         cfg.Enabled,
+		DefaultTemplate: cfg.DefaultTemplate,
+		Templates:       templates,
+		Policies:        slices.Clone(cfg.Policies),
+	}
+}
+
+// smartSnapshotBuildReport builds a BuildReport from the current orphan list.
+// It must be called with leasesLock held.
+func smartSnapshotBuildReport(s *v4Server) (report smartdhcp.BuildReport) {
+	report.OrphanPolicies = slices.Clone(s.smartOrphans)
+
+	return report
 }

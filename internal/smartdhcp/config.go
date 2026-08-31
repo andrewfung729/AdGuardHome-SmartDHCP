@@ -18,9 +18,9 @@ import (
 // configuration.
 type TemplateID string
 
-// macKey is the canonical, lowercase, colon-separated form of a MAC address
+// MACKey is the canonical, lowercase, colon-separated form of a MAC address
 // used as the policy index key.
-type macKey string
+type MACKey string
 
 // Config is the administrator-facing Smart DHCP configuration subtree stored
 // under dhcp.smart.
@@ -138,9 +138,9 @@ func (c *Config) validateTemplates() (templates map[TemplateID]ClientTemplate, e
 
 // validatePolicies validates policies against the supplied template map.
 func (c *Config) validatePolicies(templates map[TemplateID]ClientTemplate) (err error) {
-	policyMACs := make(map[macKey]struct{}, len(c.Policies))
+	policyMACs := make(map[MACKey]struct{}, len(c.Policies))
 	for i, p := range c.Policies {
-		key, perr := canonicalMAC(p.MAC)
+		key, perr := CanonicalMAC(p.MAC)
 		if perr != nil {
 			return fmt.Errorf("policy %d: %w", i, perr)
 		}
@@ -207,9 +207,9 @@ func ensureV4(addr netip.Addr, kind string) (err error) {
 	return nil
 }
 
-// canonicalMAC parses raw and returns its canonical lowercase colon-separated
+// CanonicalMAC parses raw and returns its canonical lowercase colon-separated
 // key.  Equivalent input spellings produce one key.
-func canonicalMAC(raw string) (key macKey, err error) {
+func CanonicalMAC(raw string) (key MACKey, err error) {
 	mac, err := net.ParseMAC(raw)
 	if err != nil {
 		return "", fmt.Errorf("invalid MAC %q: %w", raw, err)
@@ -221,5 +221,5 @@ func canonicalMAC(raw string) (key macKey, err error) {
 
 	// net.ParseMAC already normalizes to a lowercase, colon-separated form via
 	// HardwareAddr.String, so equivalent spellings collapse to one key.
-	return macKey(mac.String()), nil
+	return MACKey(mac.String()), nil
 }

@@ -73,6 +73,7 @@ type dhcpStatusResponse struct {
 	Leases       []*leaseDynamic   `json:"leases"`
 	StaticLeases []*leaseStatic    `json:"static_leases"`
 	Enabled      bool              `json:"enabled"`
+	Smart        *smartDHCPStatusJSON `json:"smart"`
 }
 
 // leaseStatic is the JSON form of static DHCP lease.
@@ -185,6 +186,10 @@ func (s *server) handleDHCPStatus(w http.ResponseWriter, r *http.Request) {
 
 	status.Leases = leasesToDynamic(leases[dynamicIdx:])
 	status.StaticLeases = leasesToStatic(leases[:dynamicIdx])
+
+	if v4, ok := s.smartV4(); ok {
+		status.Smart = smartStatusFromSnapshot(v4.smartSnapshot())
+	}
 
 	aghhttp.WriteJSONResponseOK(r.Context(), s.conf.Logger, w, r, status)
 }
@@ -389,6 +394,10 @@ func (s *server) handleDHCPSetConfig(w http.ResponseWriter, r *http.Request) {
 
 		return
 	}
+
+	// dbLoad may skip ResetLeases when no lease database exists yet, so rebuild
+	// the Smart DHCP Manager explicitly against the freshly loaded servers.
+	s.rebuildSmartDHCPManager()
 
 	if s.conf.Enabled {
 		var code int
@@ -785,6 +794,8 @@ func (s *server) handleReset(w http.ResponseWriter, r *http.Request) {
 	}
 	s.srv6, _ = newV6Server(v6conf)
 
+	s.rebuildSmartDHCPManager()
+
 	s.conf.ConfModifier.Apply(ctx)
 }
 
@@ -814,4 +825,12 @@ func (s *server) registerHandlers() {
 	s.conf.HTTPReg.Register(http.MethodPost, "/control/dhcp/update_static_lease", s.handleDHCPUpdateStaticLease)
 	s.conf.HTTPReg.Register(http.MethodPost, "/control/dhcp/reset", s.handleReset)
 	s.conf.HTTPReg.Register(http.MethodPost, "/control/dhcp/reset_leases", s.handleResetLeases)
+
+	s.conf.HTTPReg.Register(http.MethodGet, "/control/dhcp/smart/status", s.handleSmartDHCPStatus)
+	s.conf.HTTPReg.Register(http.MethodPost, "/control/dhcp/smart/set_config", s.handleSmartDHCPSetConfig)
+	s.conf.HTTPReg.Register(http.MethodPost, "/control/dhcp/smart/template", s.handleSmartDHCPAddTemplate)
+	s.conf.HTTPReg.Register(http.MethodPut, "/control/dhcp/smart/template/{id}", s.handleSmartDHCPUpdateTemplate)
+	s.conf.HTTPReg.Register(http.MethodDelete, "/control/dhcp/smart/template/{id}", s.handleSmartDHCPDeleteTemplate)
+	s.conf.HTTPReg.Register(http.MethodPost, "/control/dhcp/smart/policy", s.handleSmartDHCPAddPolicy)
+	s.conf.HTTPReg.Register(http.MethodDelete, "/control/dhcp/smart/policy/{mac}", s.handleSmartDHCPDeletePolicy)
 }
