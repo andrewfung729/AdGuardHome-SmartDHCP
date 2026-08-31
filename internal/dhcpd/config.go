@@ -13,6 +13,7 @@ import (
 	"github.com/AdguardTeam/AdGuardHome/internal/aghnet"
 	"github.com/AdguardTeam/AdGuardHome/internal/configmgr"
 	"github.com/AdguardTeam/AdGuardHome/internal/dhcpsvc"
+	"github.com/AdguardTeam/AdGuardHome/internal/smartdhcp"
 	"github.com/AdguardTeam/golibs/errors"
 	"github.com/AdguardTeam/golibs/osutil/executil"
 )
@@ -51,6 +52,9 @@ type ServerConfig struct {
 	// TODO(e.burkov):  Probably, remove this field.  See the TODO on
 	// [Interface.Enabled].
 	LocalDomainName string
+
+	// Smart is the optional per-device DHCPv4 configuration.
+	Smart smartdhcp.Config
 
 	// DataDir is used to store DHCP leases.
 	DataDir string

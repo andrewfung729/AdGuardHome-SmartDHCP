@@ -169,7 +169,7 @@ func (s *server) setServers(
 	v4conf.notify = s.onNotify
 	v4conf.Enabled = s.conf.Enabled && v4conf.RangeStart.IsValid()
 
-	s.srv4, err = newV4Server(&v4conf)
+	s.srv4, err = newV4Server(&v4conf, &s.conf.Smart)
 	if err != nil {
 		if v4conf.Enabled {
 			return false, false, fmt.Errorf("creating dhcpv4 srv: %w", err)
