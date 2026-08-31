@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 
 # 01: Enable Smart DHCP with a Default DHCP Client Template
 
@@ -6,10 +6,13 @@ Status: ready-for-agent
 
 **Blocked by:** None (can start immediately).
 
-- [ ] A valid configuration with at least one DHCP Client Template and a Default Template ID causes unmapped MACs to receive the Default Template's DNS, gateway, and lease values in DHCP OFFER and ACK.
-- [ ] A semantically invalid Smart DHCP subtree (for example, an unknown default template or an invalid IP address) disables Smart DHCP and leaves global DHCP OFFER/ACK unchanged.
-- [ ] The OpenAPI contract is updated to expose Smart DHCP configuration and status before the backend and frontend are implemented.
-- [ ] The frontend allows an administrator to enable Smart DHCP, create a DHCP Client Template, and set the Default DHCP Client Template, with a clear warning that the default template will apply to all unmapped devices.
-- [ ] The Smart DHCP module owns validation, MAC canonicalization, template storage, and resolution, and does not import the existing DHCP packages.
+- [x] A valid configuration with at least one DHCP Client Template and a Default Template ID causes unmapped MACs to receive the Default Template's DNS, gateway, and lease values in DHCP OFFER and ACK.
+- [x] A semantically invalid Smart DHCP subtree (for example, an unknown default template or an invalid IP address) disables Smart DHCP and leaves global DHCP OFFER/ACK unchanged.
+- [x] The OpenAPI contract is updated to expose Smart DHCP configuration and status before the backend and frontend are implemented.
+- [x] The Smart DHCP module owns validation, MAC canonicalization, template storage, and resolution, and does not import the existing DHCP packages.
+
+**HTTP handler and frontend UI work for this feature has moved to tickets #05 and #06.**
 
 ## Comments
+
+Backend implementation completed in commit `dab1bcb6`.
