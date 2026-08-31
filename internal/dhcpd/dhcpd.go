@@ -119,6 +119,8 @@ func Create(ctx context.Context, conf *ServerConfig) (s *server, err error) {
 
 			LocalDomainName: conf.LocalDomainName,
 
+			Smart: conf.Smart,
+
 			dbFilePath: filepath.Join(conf.DataDir, dataFilename),
 		},
 	}
@@ -153,6 +155,10 @@ func Create(ctx context.Context, conf *ServerConfig) (s *server, err error) {
 	if err != nil {
 		return nil, fmt.Errorf("loading db: %w", err)
 	}
+
+	// dbLoad may skip ResetLeases when no lease database exists yet, so rebuild
+	// the Smart DHCP Manager explicitly to publish the initial status.
+	s.rebuildSmartDHCPManager()
 
 	return s, nil
 }
@@ -242,6 +248,7 @@ func (s *server) WriteDiskConfig(c *ServerConfig) {
 	c.Enabled = s.conf.Enabled
 	c.InterfaceName = s.conf.InterfaceName
 	c.LocalDomainName = s.conf.LocalDomainName
+	c.Smart = s.conf.Smart
 
 	s.srv4.WriteDiskConfig4(&c.Conf4)
 	s.srv6.WriteDiskConfig6(&c.Conf6)

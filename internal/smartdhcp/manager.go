@@ -15,7 +15,7 @@ type Manager struct {
 	enabled         bool
 	defaultTemplate ClientTemplate
 	templates       map[TemplateID]ClientTemplate
-	policies        map[macKey]TemplateID
+	policies        map[MACKey]TemplateID
 }
 
 // New builds a Manager from c and the currently known DHCP Reservation MACs.
@@ -37,9 +37,9 @@ func New(c *Config, reservationMACs []net.HardwareAddr) (m *Manager, report Buil
 		return nil, report, err
 	}
 
-	reservationKeys := make(map[macKey]struct{}, len(reservationMACs))
+	reservationKeys := make(map[MACKey]struct{}, len(reservationMACs))
 	for _, mac := range reservationMACs {
-		if key, kerr := canonicalMAC(mac.String()); kerr == nil {
+		if key, kerr := CanonicalMAC(mac.String()); kerr == nil {
 			reservationKeys[key] = struct{}{}
 		}
 	}
@@ -47,7 +47,7 @@ func New(c *Config, reservationMACs []net.HardwareAddr) (m *Manager, report Buil
 	m = &Manager{
 		enabled:   true,
 		templates: make(map[TemplateID]ClientTemplate, len(c.Templates)),
-		policies:  make(map[macKey]TemplateID, len(c.Policies)),
+		policies:  make(map[MACKey]TemplateID, len(c.Policies)),
 	}
 
 	for _, t := range c.Templates {
@@ -58,7 +58,7 @@ func New(c *Config, reservationMACs []net.HardwareAddr) (m *Manager, report Buil
 	m.defaultTemplate = m.templates[c.DefaultTemplate]
 
 	for _, p := range c.Policies {
-		key, kerr := canonicalMAC(p.MAC)
+		key, kerr := CanonicalMAC(p.MAC)
 		if kerr != nil {
 			return nil, report, kerr
 		}
@@ -83,7 +83,7 @@ func (m *Manager) Resolve(mac net.HardwareAddr) (r Resolution, ok bool) {
 		return Resolution{}, false
 	}
 
-	key, err := canonicalMAC(mac.String())
+	key, err := CanonicalMAC(mac.String())
 	if err != nil {
 		return Resolution{}, false
 	}
