@@ -18,6 +18,7 @@ import {
     resetDhcp,
 } from 'panel/stores/dhcp';
 import { addWarningToast } from 'panel/stores/toasts';
+import { smartDhcpState, getSmartDhcpStatus } from 'panel/stores/smartDhcp';
 
 import { DhcpToggle } from './blocks/DhcpToggle';
 import { InterfaceSelector } from './blocks/InterfaceSelector';
@@ -51,6 +52,7 @@ export const Dhcp = () => {
                 const firstIface = Object.keys(dhcpState.interfaces)[0];
                 if (firstIface) setSelectedInterface(firstIface);
             }
+            await getSmartDhcpStatus();
         }
     });
 
@@ -169,6 +171,19 @@ export const Dhcp = () => {
                                 variant="link"
                                 title={intl.getMessage('dhcp_leases_title')}
                                 onClick={() => navigate(Paths.DhcpLeases)}
+                            />
+                            <SettingRow
+                                id="dhcp_smart_link"
+                                variant="link"
+                                title={intl.getMessage('dhcp_smart')}
+                                value={
+                                    smartDhcpState.enabled
+                                        ? smartDhcpState.valid
+                                            ? intl.getMessage('dhcp_smart_status_enabled')
+                                            : intl.getMessage('dhcp_smart_status_invalid')
+                                        : intl.getMessage('dhcp_smart_status_disabled')
+                                }
+                                onClick={() => navigate(Paths.DhcpSmart)}
                             />
                         </div>
 
