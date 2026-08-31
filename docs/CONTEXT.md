@@ -1,57 +1,59 @@
-# Smart DHCP glossary
+# Smart DHCP Glossary
 
-**DHCP Reservation**
+This document defines the core domain terminology for Smart DHCP. Use these terms when discussing and implementing the feature, and avoid the synonyms marked as "Avoid".
 
-A durable association between a device MAC address, an IPv4 address, and an
-optional hostname.
+## Smart DHCP
 
-*Avoid:* Static client, fixed client.
+A DHCPv4 extension for AdGuard Home that allows administrators to assign reusable DHCP Client Templates to devices, and to apply a Default Template to unconfigured devices.
 
-**DHCP Client Template**
+## DHCP Reservation
 
-A named, reusable set of DHCPv4 values: an ordered DNS server list, a static
-default gateway, and a lease duration.
+A durable binding between a device MAC address, an IPv4 address, and an optional hostname.
 
-*Avoid:* Profile, group, client configuration.
+Avoid: static lease, static client, fixed client.
 
-**Default DHCP Client Template**
+## DHCP Client Template
 
-The one template selected for every client without an active Device DHCP
-Policy when Smart DHCP is enabled.
+A named, reusable set of DHCPv4 values: an ordered list of DNS servers, a static default gateway, and a lease duration.
 
-*Avoid:* Default profile, default group.
+Avoid: profile, group, client configuration.
 
-**Device DHCP Policy**
+## Default DHCP Client Template
 
-A MAC-to-template mapping that selects a DHCP Client Template for a DHCP
-Reservation. It is separate from the reservation and lease.
+The template used by all clients that do not match any active Device DHCP Policy when Smart DHCP is enabled and valid.
 
-*Avoid:* Smart lease, client configuration.
+Avoid: default profile, default group.
 
-**DNS Server Override**
+## Device DHCP Policy
 
-The DNS server list from a selected DHCP Client Template, advertised through
-DHCP Option 6 instead of the global DHCP DNS list.
+A mapping from a MAC address to a DHCP Client Template ID, used to select a template for a DHCP Reservation. It is conceptually separate from the reservation and the lease.
 
-*Avoid:* DNS Rewrite.
+Avoid: Smart lease, client configuration.
 
-**Gateway**
+## Orphan Policy
 
-An IPv4 next hop on the client's local network, advertised through DHCP
-Option 3.
+A Device DHCP Policy that points to a DHCP Reservation that no longer exists. It remains in the configuration but is not applied.
 
-*Avoid:* Router server, route.
+## DNS Server Override
 
-**Lease duration**
+The list of DNS servers from the selected DHCP Client Template, advertised to the client through DHCP Option 6 instead of the global DHCP DNS list.
 
-The selected DHCP Client Template's DHCPv4 lease lifetime, advertised through
-DHCP Option 51.
+Avoid: DNS Rewrite.
 
-*Avoid:* Lease time.
+## Gateway
 
-**DNS Rewrite**
+An IPv4 next hop on the client's local network, advertised through DHCP Option 3.
 
-An AdGuard Home rule that changes a DNS answer for a name. It is separate from
-a DNS Server Override.
+Avoid: router server, route, system gateway.
 
-*Avoid:* DNS Server Override.
+## Lease Duration
+
+The DHCPv4 lease lifetime defined by the selected DHCP Client Template, advertised through DHCP Option 51.
+
+Avoid: lease time.
+
+## DNS Rewrite
+
+An AdGuard Home rule that changes the DNS answer for a name. It is a separate concept from a DNS Server Override.
+
+Avoid: DNS Server Override.
