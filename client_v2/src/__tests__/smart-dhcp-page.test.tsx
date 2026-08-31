@@ -5,33 +5,25 @@ import { HashRouter, Route } from '@solidjs/router';
 type MockState = {
     processingStatus: boolean;
     processingConfig: boolean;
-    processingTemplate: boolean;
-    processingPolicy: boolean;
     enabled: boolean;
     valid: boolean;
-    defaultTemplate: string;
     templates: Array<{
         id: string;
         dns_servers: string[];
         default_gateway: string;
         lease_duration: number;
     }>;
-    policies: Array<{ mac: string; template: string; active?: boolean }>;
-    orphanPolicies: Array<{ mac: string; template: string; active?: boolean }>;
+    policies: Array<{ mac: string; template: string }>;
 };
 
 const mocks = vi.hoisted(() => {
     const makeMockState = (): MockState => ({
         processingStatus: false,
         processingConfig: false,
-        processingTemplate: false,
-        processingPolicy: false,
         enabled: false,
         valid: true,
-        defaultTemplate: '',
         templates: [],
         policies: [],
-        orphanPolicies: [],
     });
 
     return {
@@ -111,35 +103,17 @@ describe('SmartDhcp page', () => {
         expect(screen.getByTestId('smart-dhcp-invalid-banner')).toBeInTheDocument();
     });
 
-    it('toggles Smart DHCP on via the enable switch after confirming the warning', () => {
+    it('toggles Smart DHCP on directly via the enable switch', () => {
         renderPage();
-        const toggle = screen.getByRole('checkbox');
-        fireEvent.click(toggle);
+        fireEvent.click(screen.getByRole('checkbox'));
 
-        expect(screen.getByText('dhcp_smart_enable_confirm_title')).toBeInTheDocument();
-
-        fireEvent.click(screen.getByRole('button', { name: 'enable' }));
-
-        expect(mocks.setSmartDhcpGlobal).toHaveBeenCalledWith(
-            expect.objectContaining({ enabled: true }),
-        );
-    });
-
-    it('does not enable Smart DHCP when the enable confirmation is cancelled', () => {
-        renderPage();
-        const toggle = screen.getByRole('checkbox');
-        fireEvent.click(toggle);
-
-        fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
-
-        expect(mocks.setSmartDhcpGlobal).not.toHaveBeenCalled();
+        expect(mocks.setSmartDhcpGlobal).toHaveBeenCalledWith(true);
     });
 
     it('renders templates in the templates tab and the add button', () => {
         mocks.smartDhcpState = {
             ...mocks.smartDhcpState,
             enabled: true,
-            defaultTemplate: 'home',
             templates: [
                 {
                     id: 'home',
@@ -151,37 +125,7 @@ describe('SmartDhcp page', () => {
         };
         renderPage();
         expect(screen.getByTestId('smart-template-edit-home')).toBeInTheDocument();
-        expect(screen.getByText('dhcp_smart_template_default_badge')).toBeInTheDocument();
         expect(screen.getByTestId('smart-template-add')).toBeInTheDocument();
-    });
-
-    it('disables delete for the default template', () => {
-        mocks.smartDhcpState = {
-            ...mocks.smartDhcpState,
-            enabled: true,
-            defaultTemplate: 'home',
-            templates: [
-                {
-                    id: 'home',
-                    dns_servers: ['192.168.1.1'],
-                    default_gateway: '192.168.1.1',
-                    lease_duration: 86400,
-                },
-            ],
-        };
-        renderPage();
-        expect(screen.getByTestId('smart-template-delete-home')).toBeDisabled();
-    });
-
-    it('switches to the orphan policies tab and renders the warning banner when orphans exist', () => {
-        mocks.smartDhcpState = {
-            ...mocks.smartDhcpState,
-            orphanPolicies: [{ mac: 'aa:bb:cc:dd:ee:ff', template: 'home' }],
-        };
-        renderPage();
-        fireEvent.click(screen.getByText('dhcp_smart_orphans_tab'));
-        expect(screen.getByTestId('smart-orphans-banner')).toBeInTheDocument();
-        expect(screen.getByText('aa:bb:cc:dd:ee:ff')).toBeInTheDocument();
     });
 
     it('renders the empty state when there are no templates', () => {

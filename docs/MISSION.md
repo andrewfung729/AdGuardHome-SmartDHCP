@@ -25,11 +25,11 @@ Phase 1 focuses on the **DHCPv4 DHCP Client Template system**:
 
 - Define a **DHCP Client Template** containing a **DNS Server Override**, a
   static default **Gateway**, and a **lease duration**.
-- Provide a **Default DHCP Client Template**. When Smart DHCP is enabled and
-  valid, devices without an applicable **Device DHCP Policy** use it.
-- Use a separate **Device DHCP Policy** (MAC → template) to select a template for
-  a **DHCP Reservation**. This table does not change the reservation or the
-  lease.
+- Devices without a Device DHCP Policy keep the existing global DHCP IPv4
+  settings; there is no Default DHCP Client Template.
+- Use a separate **Device DHCP Policy** (MAC → template) to select a template
+  for a device. This table does not change the reservation or the lease, and
+  does not require a reservation.
 - Do not implement automatic health probing, automatic failover, Gateway Group
   state machines, DHCPv6, or FORCERENEW in Phase 1.
 

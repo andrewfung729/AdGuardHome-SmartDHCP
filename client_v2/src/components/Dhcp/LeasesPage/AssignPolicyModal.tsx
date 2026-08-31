@@ -21,7 +21,7 @@ export const AssignPolicyModal = (props: Props) => {
     createEffect(() => {
         if (props.open) {
             const existing = smartDhcpState.policies.find((p) => p.mac === props.mac);
-            setTemplateId(existing?.template ?? smartDhcpState.defaultTemplate ?? '');
+            setTemplateId(existing?.template ?? '');
         }
     });
 

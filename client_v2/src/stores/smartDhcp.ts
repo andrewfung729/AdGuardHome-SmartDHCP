@@ -1,14 +1,6 @@
 import { createStore } from 'solid-js/store';
 import { untrack } from 'solid-js';
-import {
-    dhcpSmartStatus,
-    dhcpSmartSetConfig,
-    dhcpSmartAddTemplate,
-    dhcpSmartUpdateTemplate,
-    dhcpSmartDeleteTemplate,
-    dhcpSmartAddPolicy,
-    dhcpSmartDeletePolicy,
-} from 'panel/api/generated';
+import { dhcpSmartStatus, dhcpSmartSetConfig } from 'panel/api/generated';
 import { addErrorToast, addSuccessToast } from './toasts';
 import { getDhcpStatus } from './dhcp';
 import intl from 'panel/common/intl';
@@ -22,27 +14,19 @@ export type Policy = SmartDhcpPolicy;
 type SmartDhcpState = {
     processingStatus: boolean;
     processingConfig: boolean;
-    processingTemplate: boolean;
-    processingPolicy: boolean;
     enabled: boolean;
     valid: boolean;
-    defaultTemplate: string;
     templates: Template[];
     policies: Policy[];
-    orphanPolicies: Policy[];
 };
 
 const initialState: SmartDhcpState = {
     processingStatus: true,
     processingConfig: false,
-    processingTemplate: false,
-    processingPolicy: false,
     enabled: false,
     valid: true,
-    defaultTemplate: '',
     templates: [],
     policies: [],
-    orphanPolicies: [],
 };
 
 const [state, setState] = createStore<SmartDhcpState>(initialState);
@@ -54,10 +38,8 @@ const reloadStatus = async () => {
         setState({
             enabled: data.enabled ?? false,
             valid: data.valid ?? false,
-            defaultTemplate: data.default_template ?? '',
             templates: data.templates ?? [],
             policies: data.policies ?? [],
-            orphanPolicies: data.orphan_policies ?? [],
             processingStatus: false,
         });
     } catch (error) {
@@ -68,98 +50,82 @@ const reloadStatus = async () => {
 
 export const getSmartDhcpStatus = reloadStatus;
 
-export const setSmartDhcpGlobal = async (values: {
+// applyConfig installs the next full Smart DHCP configuration.  The server
+// rejects a semantically invalid configuration and leaves the previous one in
+// place, so a rejected edit is resynchronized from the status endpoint.
+const applyConfig = async (next: {
     enabled: boolean;
-    defaultTemplate?: string;
+    templates: Template[];
+    policies: Policy[];
 }) => {
     setState('processingConfig', true);
     try {
-        const cur = untrack(() => state);
-        const payload = {
-            enabled: values.enabled,
-            default_template: values.defaultTemplate ?? cur.defaultTemplate,
-            templates: cur.templates,
-            policies: cur.policies,
-        };
-        await dhcpSmartSetConfig(payload);
+        await dhcpSmartSetConfig(next);
         await reloadStatus();
         await getDhcpStatus();
         addSuccessToast(intl.getMessage('dhcp_config_saved'));
-        setState('processingConfig', false);
     } catch (error) {
         addErrorToast({ error });
+        await reloadStatus();
+    } finally {
         setState('processingConfig', false);
     }
+};
+
+export const setSmartDhcpGlobal = async (enabled: boolean) => {
+    const cur = untrack(() => state);
+
+    await applyConfig({ enabled, templates: cur.templates, policies: cur.policies });
 };
 
 export const addTemplate = async (template: Template) => {
-    setState('processingTemplate', true);
-    try {
-        await dhcpSmartAddTemplate(template);
-        await reloadStatus();
-        await getDhcpStatus();
-        addSuccessToast(intl.getMessage('dhcp_smart_template_added'));
-        setState('processingTemplate', false);
-    } catch (error) {
-        addErrorToast({ error });
-        setState('processingTemplate', false);
-    }
+    const cur = untrack(() => state);
+
+    await applyConfig({
+        enabled: cur.enabled,
+        templates: [...cur.templates, template],
+        policies: cur.policies,
+    });
 };
 
 export const updateTemplate = async (id: string, template: Template) => {
-    setState('processingTemplate', true);
-    try {
-        await dhcpSmartUpdateTemplate(id, template);
-        await reloadStatus();
-        await getDhcpStatus();
-        addSuccessToast(intl.getMessage('dhcp_smart_template_updated'));
-        setState('processingTemplate', false);
-    } catch (error) {
-        addErrorToast({ error });
-        setState('processingTemplate', false);
-    }
+    const cur = untrack(() => state);
+
+    await applyConfig({
+        enabled: cur.enabled,
+        templates: cur.templates.map((t) => (t.id === id ? template : t)),
+        policies: cur.policies,
+    });
 };
 
 export const deleteTemplate = async (id: string) => {
-    setState('processingTemplate', true);
-    try {
-        await dhcpSmartDeleteTemplate(id);
-        await reloadStatus();
-        await getDhcpStatus();
-        addSuccessToast(intl.getMessage('dhcp_smart_template_deleted'));
-        setState('processingTemplate', false);
-    } catch (error) {
-        addErrorToast({ error });
-        setState('processingTemplate', false);
-    }
+    const cur = untrack(() => state);
+
+    await applyConfig({
+        enabled: cur.enabled,
+        templates: cur.templates.filter((t) => t.id !== id),
+        policies: cur.policies,
+    });
 };
 
 export const addPolicy = async (policy: Policy) => {
-    setState('processingPolicy', true);
-    try {
-        await dhcpSmartAddPolicy(policy);
-        await reloadStatus();
-        await getDhcpStatus();
-        addSuccessToast(intl.getMessage('dhcp_smart_policy_added'));
-        setState('processingPolicy', false);
-    } catch (error) {
-        addErrorToast({ error });
-        setState('processingPolicy', false);
-    }
+    const cur = untrack(() => state);
+
+    const policies = cur.policies.some((p) => p.mac === policy.mac)
+        ? cur.policies
+        : [...cur.policies, policy];
+
+    await applyConfig({ enabled: cur.enabled, templates: cur.templates, policies });
 };
 
 export const deletePolicy = async (mac: string) => {
-    setState('processingPolicy', true);
-    try {
-        await dhcpSmartDeletePolicy(mac);
-        await reloadStatus();
-        await getDhcpStatus();
-        addSuccessToast(intl.getMessage('dhcp_smart_policy_deleted'));
-        setState('processingPolicy', false);
-    } catch (error) {
-        addErrorToast({ error });
-        setState('processingPolicy', false);
-    }
+    const cur = untrack(() => state);
+
+    await applyConfig({
+        enabled: cur.enabled,
+        templates: cur.templates,
+        policies: cur.policies.filter((p) => p.mac !== mac),
+    });
 };
 
 export { state as smartDhcpState };

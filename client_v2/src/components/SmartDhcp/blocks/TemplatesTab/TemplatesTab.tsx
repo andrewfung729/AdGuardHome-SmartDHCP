@@ -22,10 +22,9 @@ export const TemplatesTab = () => {
     const [editing, setEditing] = createSignal<Template | undefined>(undefined);
     const [confirmDelete, setConfirmDelete] = createSignal<Template | null>(null);
 
-    // A template is referenced by any policy, active or orphaned.
+    // A template is referenced by any policy.
     const isReferenced = (id: string) =>
-        smartDhcpState.policies.some((p) => p.template === id) ||
-        smartDhcpState.orphanPolicies.some((p) => p.template === id);
+        smartDhcpState.policies.some((p) => p.template === id);
 
     const handleAdd = () => {
         setEditing(undefined);
@@ -61,18 +60,13 @@ export const TemplatesTab = () => {
             },
             accessor: 'id',
             sortable: true,
-            render: (value: string, row: Template) => (
+            render: (value: string, _row: Template) => (
                 <div class={theme.table.cell}>
                     <span class={theme.table.cellLabel}>
                         {intl.getMessage('dhcp_smart_template_id')}
                     </span>
                     <div class={theme.table.cellValueText}>
                         <span class={s.templateId}>{value}</span>
-                        <Show when={smartDhcpState.defaultTemplate === row.id}>
-                            <span class={s.defaultBadge}>
-                                {intl.getMessage('dhcp_smart_template_default_badge')}
-                            </span>
-                        </Show>
                     </div>
                 </div>
             ),
@@ -144,13 +138,9 @@ export const TemplatesTab = () => {
             sortable: false,
             width: 96,
             render: (_value: unknown, row: Template) => {
-                const isDefault = smartDhcpState.defaultTemplate === row.id;
-                const isReferencedByPolicy = isReferenced(row.id);
-                const isDeleteDisabled = isDefault || isReferencedByPolicy;
+                const isDeleteDisabled = isReferenced(row.id);
                 const deleteTitle = isDeleteDisabled
-                    ? isDefault
-                        ? intl.getMessage('dhcp_smart_template_delete_default')
-                        : intl.getMessage('dhcp_smart_template_delete_referenced')
+                    ? intl.getMessage('dhcp_smart_template_delete_referenced')
                     : intl.getMessage('dhcp_smart_template_delete');
 
                 return (
@@ -214,7 +204,7 @@ export const TemplatesTab = () => {
                 open={modalOpen()}
                 template={editing()}
                 existingIds={smartDhcpState.templates.map((t) => t.id)}
-                processing={!!smartDhcpState.processingTemplate}
+                processing={!!smartDhcpState.processingConfig}
                 onSubmit={handleSubmit}
                 onClose={() => setModalOpen(false)}
             />

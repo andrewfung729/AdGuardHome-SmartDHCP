@@ -128,12 +128,21 @@ go-lint:      ; $(ENV)          "$(SHELL)"    ./scripts/make/go-lint.sh
 go-test:      ; $(ENV) RACE='1' "$(SHELL)"    ./scripts/make/go-test.sh
 go-upd-tools: ; $(ENV)          "$(SHELL)"    ./scripts/make/go-upd-tools.sh
 
-# Run the built AdGuard Home binary against the local working directory.  Builds
-# the backend first; the frontend is expected to be served by the webpack dev
-# server (see client_v2/AGENTS.md) or already embedded via a prior `make build`.
-# Override the config or work directory with ADGH_CONFIG and ADGH_WORK_DIR.
-.PHONY: run
-run: go-build
+# Run AdGuard Home against the local working directory for fast backend
+# iteration.  Builds the backend with a direct, cache-friendly `go build` that
+# skips the version/ldflags injection of the full `go-build` target, so it does
+# not rebuild the frontend.  The frontend is expected to be served by the
+# webpack dev server (see client_v2/AGENTS.md) or already embedded via a prior
+# `make build`.  Override the config or work directory with ADGH_CONFIG and
+# ADGH_WORK_DIR; use `make run-full` for the full scripted build.
+.PHONY: run run-full
+run:
+	$(ENV_MISC) "$(GO.MACRO)" build -o ./AdGuardHome .
+	$(ENV_MISC) ./AdGuardHome \
+		--config "$(ADGH_CONFIG)" \
+		--work-dir "$(ADGH_WORK_DIR)"
+
+run-full: go-build
 	$(ENV_MISC) ./AdGuardHome \
 		--config "$(ADGH_CONFIG)" \
 		--work-dir "$(ADGH_WORK_DIR)"

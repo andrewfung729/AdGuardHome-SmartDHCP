@@ -15,3 +15,5 @@ Status: done
 ## Comments
 
 Backend implementation completed in commit `dab1bcb6`.
+
+**Updated 2026-08-31:** Per ADR 0003, policies no longer require a DHCP Reservation, and unmapped MACs keep the global DHCP settings instead of a default template.

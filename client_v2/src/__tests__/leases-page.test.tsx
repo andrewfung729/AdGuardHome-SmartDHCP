@@ -5,7 +5,6 @@ import { HashRouter, Route } from '@solidjs/router';
 type MockSmartDhcpState = {
     enabled: boolean;
     policies: { mac: string; template: string }[];
-    orphanPolicies: { mac: string; template: string }[];
 };
 
 type MockDhcpState = {
@@ -46,7 +45,6 @@ const mocks = vi.hoisted(() => {
     const smartDhcpState: MockSmartDhcpState = {
         enabled: false,
         policies: [],
-        orphanPolicies: [],
     };
 
     const makeMockState = (): MockDhcpState => ({
@@ -140,7 +138,6 @@ describe('LeasesPage', () => {
         mocks.smartDhcpState = {
             enabled: false,
             policies: [],
-            orphanPolicies: [],
         };
         window.location.hash = '#/';
     });

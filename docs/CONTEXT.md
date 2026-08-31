@@ -4,7 +4,7 @@ This document defines the core domain terminology for Smart DHCP. Use these term
 
 ## Smart DHCP
 
-A DHCPv4 extension for AdGuard Home that allows administrators to assign reusable DHCP Client Templates to devices, and to apply a Default Template to unconfigured devices.
+A DHCPv4 extension for AdGuard Home that allows administrators to assign reusable DHCP Client Templates to devices through Device DHCP Policies. Devices without a policy keep the existing global DHCP settings.
 
 ## DHCP Reservation
 
@@ -18,21 +18,11 @@ A named, reusable set of DHCPv4 values: an ordered list of DNS servers, a static
 
 Avoid: profile, group, client configuration.
 
-## Default DHCP Client Template
-
-The template used by all clients that do not match any active Device DHCP Policy when Smart DHCP is enabled and valid.
-
-Avoid: default profile, default group.
-
 ## Device DHCP Policy
 
-A mapping from a MAC address to a DHCP Client Template ID, used to select a template for a DHCP Reservation. It is conceptually separate from the reservation and the lease.
+A mapping from a MAC address to a DHCP Client Template ID. It is conceptually separate from DHCP Reservations and leases, and does not require a reservation.
 
 Avoid: Smart lease, client configuration.
-
-## Orphan Policy
-
-A Device DHCP Policy that points to a DHCP Reservation that no longer exists. It remains in the configuration but is not applied.
 
 ## DNS Server Override
 

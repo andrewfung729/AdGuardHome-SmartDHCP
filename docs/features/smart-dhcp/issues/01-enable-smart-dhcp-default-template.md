@@ -16,3 +16,5 @@ Status: done
 ## Comments
 
 Backend implementation completed in commit `dab1bcb6`.
+
+**Superseded 2026-08-31:** ADR 0003 removed the Default DHCP Client Template. Unmapped MACs now keep the global DHCP settings, and enabling Smart DHCP requires no initial template. See ADR 0003 and the v1.1 requirements.

@@ -21,7 +21,7 @@ const importConfig = () => {
 
     let doc;
     try {
-        doc = yaml.load(fs.readFileSync('../AdguardHome.yaml', 'utf8'));
+        doc = yaml.load(fs.readFileSync('../AdGuardHome.yaml', 'utf8'));
     } catch (e) {
         console.error(e);
         return fallback;
@@ -63,9 +63,12 @@ const getDevServerConfig = (proxyUrl = BASE_URL) => {
         open: true,
         host: devServerHost,
         port: devServerPort,
-        proxy: {
-            [proxyUrl]: `http://${devServerHost}:${port}`,
-        },
+        proxy: [
+            {
+                context: [`/${proxyUrl}`],
+                target: `http://${devServerHost}:${port}`,
+            },
+        ],
     };
 };
 

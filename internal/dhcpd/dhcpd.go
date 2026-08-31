@@ -155,10 +155,6 @@ func Create(ctx context.Context, conf *ServerConfig) (s *server, err error) {
 		return nil, fmt.Errorf("loading db: %w", err)
 	}
 
-	// dbLoad may skip ResetLeases when no lease database exists yet, so rebuild
-	// the Smart DHCP Manager explicitly to publish the initial status.
-	s.rebuildSmartDHCPManager()
-
 	return s, nil
 }
 

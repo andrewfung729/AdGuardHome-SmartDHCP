@@ -44,11 +44,15 @@ This fork of [AdGuard Home](https://github.com/AdguardTeam/AdGuardHome) adds
 
 - **DHCPv4 only in Phase 1:** templates advertise DNS servers, a static default
   gateway, and lease duration.
-- **Default semantics:** when enabled and valid, an unmapped MAC receives the
-  Default DHCP Client Template. Disabled or invalid Smart DHCP leaves existing
-  global DHCP behavior unchanged.
+- **Default semantics:** an unmapped MAC never receives a template; it keeps
+  the existing global DHCP settings. Disabled or invalid Smart DHCP leaves
+  existing global DHCP behavior unchanged. Enabling Smart DHCP changes nothing
+  for devices without a Device DHCP Policy.
 - **Separate policy table:** `dhcp.smart.policies` maps canonical MAC keys to
   template IDs. Do not add policy fields to `Lease` or `leases.json`.
+- **No reservation coupling:** a Device DHCP Policy requires only a valid MAC
+  and an existing template. DHCP Reservation changes must not trigger manager
+  rebuilds or policy validation.
 - **Deep module:** `internal/smartdhcp` owns validation, MAC canonicalization,
   indexing, and resolution. The DHCP packages own packet option application.
 - **Small concrete boundary:** prefer `*smartdhcp.Manager`; do not add an
@@ -68,8 +72,8 @@ This fork of [AdGuard Home](https://github.com/AdguardTeam/AdGuardHome) adds
 
 ## Domain language
 
-Use the terms in `docs/CONTEXT.md`: DHCP Client Template, Default DHCP Client
-Template, Device DHCP Policy, DHCP Reservation, DNS Server Override, Gateway,
+Use the terms in `docs/CONTEXT.md`: DHCP Client Template, Device DHCP Policy,
+DHCP Reservation, DNS Server Override, Gateway,
 and lease duration. Avoid “profile”, “group”, and
 “client configuration”
 for these concepts.

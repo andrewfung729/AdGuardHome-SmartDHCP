@@ -38,5 +38,3 @@ func newV4Server(_ *V4ServerConf, _ *smartdhcp.Config) (s DHCPServer, err error)
 }
 func newV6Server(_ V6ServerConf) (s DHCPServer, err error) { return winServer{}, nil }
 
-// rebuildSmartDHCPManager is a no-op on Windows.
-func (s *server) rebuildSmartDHCPManager() {}

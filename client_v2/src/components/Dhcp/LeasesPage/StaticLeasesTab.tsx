@@ -145,7 +145,7 @@ export const StaticLeasesTab = () => {
                 <AssignPolicyModal
                     open={!!assignLease()}
                     mac={assignLease()?.mac || ''}
-                    processing={!!smartDhcpState.processingPolicy}
+                    processing={!!smartDhcpState.processingConfig}
                     onSubmit={handleAssignSubmit}
                     onClose={() => setAssignLease(null)}
                 />

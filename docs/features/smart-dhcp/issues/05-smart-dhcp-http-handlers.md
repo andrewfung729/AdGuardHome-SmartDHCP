@@ -48,3 +48,5 @@ changed files, and `go test -race -count=1 ./internal/dhcpd/...
 typechecks the Windows stub.
 
 ## Comments
+
+**Updated 2026-08-31:** The per-item template and policy CRUD endpoints were removed; the surface is now `/control/dhcp/smart/status` and `/control/dhcp/smart/set_config` only. Status no longer reports a default template or orphan policies.
