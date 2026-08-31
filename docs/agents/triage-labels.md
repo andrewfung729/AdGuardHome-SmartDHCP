@@ -12,4 +12,11 @@ The skills speak in terms of five canonical triage roles. This file maps those r
 
 When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
 
+This tracker also uses the following local status strings:
+
+| Status         | Meaning                                       |
+| -------------- | --------------------------------------------- |
+| `done`         | Implementation complete and verified.         |
+| `deferred`     | Postponed to a later phase or future work.    |
+
 Edit the right-hand column to match whatever vocabulary you actually use.

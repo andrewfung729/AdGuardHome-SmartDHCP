@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: deferred
 
 # 04: Apply Smart DHCP in the replacement DHCP service
 
@@ -11,3 +11,5 @@ Status: ready-for-agent
 - [ ] Existing replacement DHCP service tests continue to pass.
 
 ## Comments
+
+Deferred out of Phase 1. End-to-end delivery for the current `internal/dhcpd` implementation is the priority; this adapter can be activated when `internal/dhcpsvc` becomes the production DHCP service.

@@ -37,16 +37,20 @@ Introduce **Smart DHCP**. Administrators can create named, reusable **DHCP Clien
 - Option application order: the DHCP package first assembles global implicit and explicit options; for OFFER/ACK messages, a Smart DHCP adapter is then called to overwrite Options 3 (gateway), 6 (DNS), and 51 (lease duration) with the selected template's values. Messages other than OFFER/ACK are not affected.
 - Runtime holding: the DHCP server keeps the `Manager` instance behind an atomic pointer so the packet path never sees a half-built manager. The `Manager` is rebuilt when static reservations are loaded or created, updated, or removed.
 - Control-plane constraint: Smart DHCP only selects and advertises DHCP options. It does not forward user traffic, perform NAT, enable IP forwarding, or modify the host routing table.
-- API order: update the OpenAPI contract first, then regenerate and adjust the frontend, then implement the backend. Control endpoints should allow administrators to manage templates and policies.
+- API order: the OpenAPI contract and backend packet path are implemented first. HTTP `/control/dhcp/smart/*` handlers are then added in `internal/dhcpd/http_unix.go` to satisfy the contract. The `client_v2` frontend is regenerated from OpenAPI and a management page is built last.
+- HTTP handlers: implement the endpoints declared in `openapi/openapi.yaml` (`/dhcp/smart/status`, `/dhcp/smart/set_config`, `/dhcp/smart/template/*`, `/dhcp/smart/policy/*`) behind `/control/dhcp/smart/*`. The status handler also exposes the runtime `SmartDhcpStatus`, including orphan policies and validation state.
+- Frontend UI: add a Smart DHCP management page to `client_v2` where an administrator can enable the feature, create and edit DHCP Client Templates, map Device DHCP Policies to DHCP Reservations, and delete orphan policies. The UI must warn that the Default DHCP Client Template affects all unmapped devices.
 - Terminology and boundaries: implementation and documentation use DHCP Reservation, DHCP Client Template, Default DHCP Client Template, Device DHCP Policy, DNS Server Override, Gateway, and Lease Duration, and avoid profile, group, and client configuration.
 - Error handling: if the Smart DHCP subtree can be YAML-decoded but is semantically invalid, Smart DHCP is disabled and the global DHCP behavior continues. If the root YAML parsing or type check fails, the existing start-up failure behavior is preserved.
-- Future adaptation: the Smart DHCP module should be directly reusable by the future DHCP service with only a thin adapter.
+- Future adaptation: the Smart DHCP module should be directly reusable by the future DHCP service with only a thin adapter; that adapter is deferred out of Phase 1.
 
 ## Testing Decisions
 
 - **Single core seam**: use the DHCP packet seam as the highest-level test surface. Tests build a DHCPv4 server instance with a Smart DHCP configuration, send it DHCP DISCOVER/REQUEST messages, and assert that the resulting OFFER/ACK messages contain the expected DNS (Option 6), gateway (Option 3), and lease (Option 51) values. This seam covers configuration loading, MAC canonicalization, policy parsing, template selection, option override, and message-type filtering, and it reuses the existing DHCP integration-test harness without adding network or database seams.
 - **Test external behavior, not internal implementation details**: tests do not call resolution or canonicalization functions directly; they verify the options a client would receive. Invalid internal states are checked through the external effect "Smart DHCP disabled => global DHCP behavior preserved".
 - **OpenAPI contract**: validate the new Smart DHCP paths and structures with a static schema check. UI call paths are implemented after the contract is stable and are not a separate runtime seam.
+- **HTTP handler tests**: each new `/control/dhcp/smart/*` handler is tested through the Go HTTP test surface. Tests verify JSON request/response contracts, validation errors, duplicate template/policy rejection, orphan policy reporting, and the integration with the runtime `v4Server` manager.
+- **Frontend tests**: new SolidJS components and stores in `client_v2` have unit tests under `src/__tests__/` and should include a Playwright e2e spec that enables Smart DHCP, creates a template, maps a policy to a DHCP Reservation, and confirms the settings survive a page reload.
 - **Invalid and degenerate test cases**:
   - An unmatched MAC receives the default template.
   - A matched MAC receives the specified template.
@@ -65,6 +69,7 @@ Introduce **Smart DHCP**. Administrators can create named, reusable **DHCP Clien
 - Any data-plane functionality: forwarding user traffic, NAT, IP forwarding, or modifying the host routing table.
 - Adding policy fields to the `Lease` model or `leases.json`; the policy table stays separate.
 - Automatic cleanup of orphan policies; only detection and non-application.
+- Replacement DHCP service (`internal/dhcpsvc`) Smart DHCP adapter in Phase 1; it is tracked separately and can be added once `dhcpsvc` becomes the active implementation.
 
 ## Further Notes
 
