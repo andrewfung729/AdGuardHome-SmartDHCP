@@ -53,9 +53,7 @@ import type {
     ServerStatus,
     SetProtectionRequest,
     SetRulesRequest,
-    SmartDhcpClientTemplate,
     SmartDhcpConfig,
-    SmartDhcpPolicy,
     SmartDhcpStatus,
     Stats,
     StatsConfig,
@@ -649,7 +647,7 @@ export const getDhcpSmartStatusUrl = () => {
 };
 
 /**
- * @summary Gets the Smart DHCP configuration, validation status, and orphan policies
+ * @summary Gets the Smart DHCP configuration and validation status
  */
 export const dhcpSmartStatus = async (options?: RequestInit): Promise<SmartDhcpStatus> => {
     return customFetch<SmartDhcpStatus>(getDhcpSmartStatusUrl(), {
@@ -675,93 +673,6 @@ export const dhcpSmartSetConfig = async (
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...options?.headers },
         body: JSON.stringify(smartDhcpConfig),
-    });
-};
-
-export const getDhcpSmartAddTemplateUrl = () => {
-    return `control/dhcp/smart/template`;
-};
-
-/**
- * @summary Creates a DHCP Client Template
- */
-export const dhcpSmartAddTemplate = async (
-    smartDhcpClientTemplate?: SmartDhcpClientTemplate,
-    options?: RequestInit,
-): Promise<void> => {
-    return customFetch<void>(getDhcpSmartAddTemplateUrl(), {
-        ...options,
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...options?.headers },
-        body: JSON.stringify(smartDhcpClientTemplate),
-    });
-};
-
-export const getDhcpSmartUpdateTemplateUrl = (id: string) => {
-    return `control/dhcp/smart/template/${id}`;
-};
-
-/**
- * @summary Updates a DHCP Client Template
- */
-export const dhcpSmartUpdateTemplate = async (
-    id: string,
-    smartDhcpClientTemplate?: SmartDhcpClientTemplate,
-    options?: RequestInit,
-): Promise<void> => {
-    return customFetch<void>(getDhcpSmartUpdateTemplateUrl(id), {
-        ...options,
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', ...options?.headers },
-        body: JSON.stringify(smartDhcpClientTemplate),
-    });
-};
-
-export const getDhcpSmartDeleteTemplateUrl = (id: string) => {
-    return `control/dhcp/smart/template/${id}`;
-};
-
-/**
- * @summary Deletes a DHCP Client Template
- */
-export const dhcpSmartDeleteTemplate = async (id: string, options?: RequestInit): Promise<void> => {
-    return customFetch<void>(getDhcpSmartDeleteTemplateUrl(id), {
-        ...options,
-        method: 'DELETE',
-    });
-};
-
-export const getDhcpSmartAddPolicyUrl = () => {
-    return `control/dhcp/smart/policy`;
-};
-
-/**
- * @summary Creates a Device DHCP Policy mapping a MAC to a DHCP Client Template. The MAC must have a matching DHCP Reservation.
-
- */
-export const dhcpSmartAddPolicy = async (
-    smartDhcpPolicy?: SmartDhcpPolicy,
-    options?: RequestInit,
-): Promise<void> => {
-    return customFetch<void>(getDhcpSmartAddPolicyUrl(), {
-        ...options,
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...options?.headers },
-        body: JSON.stringify(smartDhcpPolicy),
-    });
-};
-
-export const getDhcpSmartDeletePolicyUrl = (mac: string) => {
-    return `control/dhcp/smart/policy/${mac}`;
-};
-
-/**
- * @summary Removes a Device DHCP Policy by canonical MAC
- */
-export const dhcpSmartDeletePolicy = async (mac: string, options?: RequestInit): Promise<void> => {
-    return customFetch<void>(getDhcpSmartDeletePolicyUrl(mac), {
-        ...options,
-        method: 'DELETE',
     });
 };
 

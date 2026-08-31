@@ -126,3 +126,5 @@ Implemented the Smart DHCP frontend UI in `client_v2`.
 Live-instance verification is left to the operator since this environment has
 no running AdGuard Home backend; the unit, component, and e2e specs cover the
 UI behavior contract.
+
+**Updated 2026-08-31:** The Default DHCP Client Template selector, the enable-confirmation dialog, and the Orphan Policies tab were removed. The store installs full configurations through `set_config`; per-item edits build the next configuration client-side.

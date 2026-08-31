@@ -3,11 +3,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const mocks = vi.hoisted(() => ({
     dhcpSmartStatus: vi.fn(),
     dhcpSmartSetConfig: vi.fn(),
-    dhcpSmartAddTemplate: vi.fn(),
-    dhcpSmartUpdateTemplate: vi.fn(),
-    dhcpSmartDeleteTemplate: vi.fn(),
-    dhcpSmartAddPolicy: vi.fn(),
-    dhcpSmartDeletePolicy: vi.fn(),
     getDhcpStatus: vi.fn(),
     addErrorToast: vi.fn(),
     addSuccessToast: vi.fn(),
@@ -16,11 +11,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock('panel/api/generated', () => ({
     dhcpSmartStatus: mocks.dhcpSmartStatus,
     dhcpSmartSetConfig: mocks.dhcpSmartSetConfig,
-    dhcpSmartAddTemplate: mocks.dhcpSmartAddTemplate,
-    dhcpSmartUpdateTemplate: mocks.dhcpSmartUpdateTemplate,
-    dhcpSmartDeleteTemplate: mocks.dhcpSmartDeleteTemplate,
-    dhcpSmartAddPolicy: mocks.dhcpSmartAddPolicy,
-    dhcpSmartDeletePolicy: mocks.dhcpSmartDeletePolicy,
 }));
 vi.mock('panel/stores/dhcp', () => ({
     getDhcpStatus: mocks.getDhcpStatus,
@@ -44,7 +34,6 @@ import {
 const STATUS_OK = {
     enabled: true,
     valid: true,
-    default_template: 'home',
     templates: [
         {
             id: 'home',
@@ -53,8 +42,7 @@ const STATUS_OK = {
             lease_duration: 86400,
         },
     ],
-    policies: [{ mac: 'aa:bb:cc:dd:ee:ff', template: 'home', active: true }],
-    orphan_policies: [] as Array<{ mac: string; template: string; active?: boolean }>,
+    policies: [{ mac: 'aa:bb:cc:dd:ee:ff', template: 'home' }],
 };
 
 describe('getSmartDhcpStatus', () => {
@@ -66,10 +54,8 @@ describe('getSmartDhcpStatus', () => {
         await getSmartDhcpStatus();
         expect(smartDhcpState.enabled).toBe(true);
         expect(smartDhcpState.valid).toBe(true);
-        expect(smartDhcpState.defaultTemplate).toBe('home');
         expect(smartDhcpState.templates).toHaveLength(1);
         expect(smartDhcpState.policies).toHaveLength(1);
-        expect(smartDhcpState.orphanPolicies).toEqual([]);
         expect(smartDhcpState.processingStatus).toBe(false);
     });
 
@@ -90,11 +76,10 @@ describe('setSmartDhcpGlobal', () => {
     });
 
     it('sends the full config with the toggled enabled flag', async () => {
-        await setSmartDhcpGlobal({ enabled: false, defaultTemplate: 'home' });
+        await setSmartDhcpGlobal(false);
         expect(mocks.dhcpSmartSetConfig).toHaveBeenCalledWith(
             expect.objectContaining({
                 enabled: false,
-                default_template: 'home',
                 templates: STATUS_OK.templates,
                 policies: STATUS_OK.policies,
             }),
@@ -102,30 +87,30 @@ describe('setSmartDhcpGlobal', () => {
     });
 
     it('reloads smart and dhcp status after a successful write', async () => {
-        await setSmartDhcpGlobal({ enabled: true });
+        await setSmartDhcpGlobal(true);
         expect(mocks.dhcpSmartStatus).toHaveBeenCalled();
         expect(mocks.getDhcpStatus).toHaveBeenCalled();
         expect(mocks.addSuccessToast).toHaveBeenCalled();
     });
 
-    it('does not reload status and toasts an error on failure', async () => {
+    it('toasts an error and resynchronizes on failure', async () => {
         mocks.dhcpSmartSetConfig.mockRejectedValue(new Error('invalid'));
-        await setSmartDhcpGlobal({ enabled: true });
-        expect(mocks.dhcpSmartStatus).not.toHaveBeenCalled();
-        expect(mocks.getDhcpStatus).not.toHaveBeenCalled();
+        await setSmartDhcpGlobal(true);
         expect(mocks.addErrorToast).toHaveBeenCalled();
+        expect(mocks.dhcpSmartStatus).toHaveBeenCalled();
+        expect(mocks.getDhcpStatus).not.toHaveBeenCalled();
     });
 });
 
-describe('addTemplate', () => {
+describe('template operations install the full next config', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        mocks.dhcpSmartAddTemplate.mockResolvedValue(undefined);
+        mocks.dhcpSmartSetConfig.mockResolvedValue(undefined);
         mocks.dhcpSmartStatus.mockResolvedValue(STATUS_OK);
         mocks.getDhcpStatus.mockResolvedValue(undefined);
     });
 
-    it('posts the template and reloads status', async () => {
+    it('addTemplate appends the template', async () => {
         const tpl = {
             id: 'iot',
             dns_servers: ['1.1.1.1'],
@@ -133,33 +118,16 @@ describe('addTemplate', () => {
             lease_duration: 3600,
         };
         await addTemplate(tpl);
-        expect(mocks.dhcpSmartAddTemplate).toHaveBeenCalledWith(tpl);
+        expect(mocks.dhcpSmartSetConfig).toHaveBeenCalledWith(
+            expect.objectContaining({
+                templates: [...STATUS_OK.templates, tpl],
+                policies: STATUS_OK.policies,
+            }),
+        );
         expect(mocks.dhcpSmartStatus).toHaveBeenCalled();
-        expect(mocks.addSuccessToast).toHaveBeenCalled();
     });
 
-    it('toasts an error and does not reload on failure', async () => {
-        mocks.dhcpSmartAddTemplate.mockRejectedValue(new Error('dup'));
-        await addTemplate({
-            id: 'iot',
-            dns_servers: ['1.1.1.1'],
-            default_gateway: '10.0.0.1',
-            lease_duration: 3600,
-        });
-        expect(mocks.addErrorToast).toHaveBeenCalled();
-        expect(mocks.dhcpSmartStatus).not.toHaveBeenCalled();
-    });
-});
-
-describe('updateTemplate', () => {
-    beforeEach(() => {
-        vi.clearAllMocks();
-        mocks.dhcpSmartUpdateTemplate.mockResolvedValue(undefined);
-        mocks.dhcpSmartStatus.mockResolvedValue(STATUS_OK);
-        mocks.getDhcpStatus.mockResolvedValue(undefined);
-    });
-
-    it('puts the template by id and reloads status', async () => {
+    it('updateTemplate replaces the template by id', async () => {
         const tpl = {
             id: 'home',
             dns_servers: ['192.168.1.1'],
@@ -167,60 +135,53 @@ describe('updateTemplate', () => {
             lease_duration: 43200,
         };
         await updateTemplate('home', tpl);
-        expect(mocks.dhcpSmartUpdateTemplate).toHaveBeenCalledWith('home', tpl);
-        expect(mocks.dhcpSmartStatus).toHaveBeenCalled();
-    });
-});
-
-describe('deleteTemplate', () => {
-    beforeEach(() => {
-        vi.clearAllMocks();
-        mocks.dhcpSmartDeleteTemplate.mockResolvedValue(undefined);
-        mocks.dhcpSmartStatus.mockResolvedValue(STATUS_OK);
-        mocks.getDhcpStatus.mockResolvedValue(undefined);
+        expect(mocks.dhcpSmartSetConfig).toHaveBeenCalledWith(
+            expect.objectContaining({ templates: [tpl] }),
+        );
     });
 
-    it('deletes the template by id and reloads status', async () => {
-        await deleteTemplate('iot');
-        expect(mocks.dhcpSmartDeleteTemplate).toHaveBeenCalledWith('iot');
-        expect(mocks.dhcpSmartStatus).toHaveBeenCalled();
-    });
-
-    it('toasts an error on failure', async () => {
-        mocks.dhcpSmartDeleteTemplate.mockRejectedValue(new Error('referenced'));
+    it('deleteTemplate filters the template out', async () => {
         await deleteTemplate('home');
+        expect(mocks.dhcpSmartSetConfig).toHaveBeenCalledWith(
+            expect.objectContaining({ templates: [] }),
+        );
+    });
+
+    it('a rejected template edit toasts an error and resynchronizes', async () => {
+        mocks.dhcpSmartSetConfig.mockRejectedValue(new Error('dup'));
+        await addTemplate({
+            id: 'home',
+            dns_servers: ['1.1.1.1'],
+            default_gateway: '10.0.0.1',
+            lease_duration: 3600,
+        });
         expect(mocks.addErrorToast).toHaveBeenCalled();
-        expect(mocks.dhcpSmartStatus).not.toHaveBeenCalled();
+        expect(mocks.dhcpSmartStatus).toHaveBeenCalled();
     });
 });
 
-describe('addPolicy', () => {
+describe('policy operations install the full next config', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        mocks.dhcpSmartAddPolicy.mockResolvedValue(undefined);
+        mocks.dhcpSmartSetConfig.mockResolvedValue(undefined);
         mocks.dhcpSmartStatus.mockResolvedValue(STATUS_OK);
         mocks.getDhcpStatus.mockResolvedValue(undefined);
     });
 
-    it('posts the policy and reloads status', async () => {
-        const policy = { mac: 'aa:bb:cc:dd:ee:ff', template: 'home' };
+    it('addPolicy appends the policy', async () => {
+        const policy = { mac: '11:22:33:44:55:66', template: 'home' };
         await addPolicy(policy);
-        expect(mocks.dhcpSmartAddPolicy).toHaveBeenCalledWith(policy);
-        expect(mocks.dhcpSmartStatus).toHaveBeenCalled();
-    });
-});
-
-describe('deletePolicy', () => {
-    beforeEach(() => {
-        vi.clearAllMocks();
-        mocks.dhcpSmartDeletePolicy.mockResolvedValue(undefined);
-        mocks.dhcpSmartStatus.mockResolvedValue(STATUS_OK);
-        mocks.getDhcpStatus.mockResolvedValue(undefined);
+        expect(mocks.dhcpSmartSetConfig).toHaveBeenCalledWith(
+            expect.objectContaining({
+                policies: [...STATUS_OK.policies, policy],
+            }),
+        );
     });
 
-    it('deletes the policy by canonical mac and reloads status', async () => {
+    it('deletePolicy filters the policy out by mac', async () => {
         await deletePolicy('aa:bb:cc:dd:ee:ff');
-        expect(mocks.dhcpSmartDeletePolicy).toHaveBeenCalledWith('aa:bb:cc:dd:ee:ff');
-        expect(mocks.dhcpSmartStatus).toHaveBeenCalled();
+        expect(mocks.dhcpSmartSetConfig).toHaveBeenCalledWith(
+            expect.objectContaining({ policies: [] }),
+        );
     });
 });

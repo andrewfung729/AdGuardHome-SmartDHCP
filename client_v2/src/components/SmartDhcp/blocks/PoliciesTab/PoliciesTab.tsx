@@ -37,16 +37,6 @@ export const PoliciesTab = () => {
                         <div class={s.policyRow} data-testid="smart-policy-row">
                             <span class={s.policyMac}>{policy.mac}</span>
                             <span>{policy.template}</span>
-                            <span
-                                class={cn(
-                                    s.policyStatus,
-                                    policy.active ? s.policyStatus_active : s.policyStatus_inactive,
-                                )}
-                            >
-                                {policy.active
-                                    ? intl.getMessage('dhcp_smart_policy_active')
-                                    : intl.getMessage('dhcp_smart_policy_inactive')}
-                            </span>
                             <button
                                 type="button"
                                 class={cn(theme.table.action, theme.table.action_danger)}

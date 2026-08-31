@@ -28,12 +28,6 @@ func defaultResponse() *dhcpStatusResponse {
 		Leases:       []*leaseDynamic{},
 		StaticLeases: []*leaseStatic{},
 		Enabled:      true,
-		Smart: &smartDHCPStatusJSON{
-			Valid:          true,
-			Templates:      []smartDHCPClientTemplateJSON{},
-			Policies:       []smartDHCPPolicyJSON{},
-			OrphanPolicies: []smartDHCPPolicyJSON{},
-		},
 	}
 
 	return resp

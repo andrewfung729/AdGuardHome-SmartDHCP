@@ -30,11 +30,6 @@ type Config struct {
 	// behavior.
 	Enabled bool `yaml:"enabled" json:"enabled"`
 
-	// DefaultTemplate names the DHCP Client Template applied to any MAC that
-	// is not matched by an active Device DHCP Policy.  It must reference an
-	// existing template when Enabled is true.
-	DefaultTemplate TemplateID `yaml:"default_template" json:"default_template"`
-
 	// Templates is the list of named DHCP Client Templates.
 	Templates []ClientTemplate `yaml:"templates" json:"templates"`
 
@@ -79,15 +74,6 @@ type Resolution struct {
 	LeaseDuration  time.Duration
 }
 
-// BuildReport describes the result of building a Manager, including policies
-// that could not be applied because their MAC has no matching DHCP Reservation.
-type BuildReport struct {
-	// OrphanPolicies lists Device DHCP Policies whose canonical MAC has no
-	// matching DHCP Reservation.  They are excluded from the index and never
-	// resolved.
-	OrphanPolicies []DeviceDHCPPolicy
-}
-
 // Validate returns an error if an enabled configuration is semantically
 // invalid.  A disabled configuration returns nil; the caller treats a disabled
 // configuration as valid-but-inert.
@@ -102,17 +88,9 @@ func (c *Config) Validate() (err error) {
 
 	defer func() { err = errors.Annotate(err, "smart dhcp: %w") }()
 
-	if c.DefaultTemplate == "" {
-		return errors.Error("default template is empty")
-	}
-
 	templates, err := c.validateTemplates()
 	if err != nil {
 		return err
-	}
-
-	if _, ok := templates[c.DefaultTemplate]; !ok {
-		return fmt.Errorf("default template %q: %w", c.DefaultTemplate, errors.Error("not found"))
 	}
 
 	return c.validatePolicies(templates)

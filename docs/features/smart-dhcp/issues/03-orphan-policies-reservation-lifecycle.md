@@ -15,3 +15,5 @@ Status: done
 ## Comments
 
 Backend implementation completed in commit `dab1bcb6`.
+
+**Superseded 2026-08-31:** ADR 0003 removed the reservation requirement from Device DHCP Policies, so Orphan Policies no longer exist. The manager rebuilds only on Smart DHCP configuration changes; reservation CRUD no longer touches it.

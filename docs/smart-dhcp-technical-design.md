@@ -2,11 +2,12 @@
 
 - Status: Accepted Phase 1 design
 - Scope: DHCPv4 DHCP Client Templates
-- Last updated: 2026-08-30
+- Last updated: 2026-08-31
 - Requirements: [Smart DHCP product requirements](smart-dhcp-requirements.md)
 - Domain language: [Smart DHCP context](./CONTEXT.md)
-- Architecture decision: [Keep Smart DHCP out of the data
-  plane](adr/0001-keep-smart-dhcp-out-of-the-data-plane.md)
+- Architecture decisions: [Keep Smart DHCP out of the data
+  plane](adr/0001-keep-smart-dhcp-out-of-the-data-plane.md), [Smart DHCP is
+  per-device only](adr/0003-smart-dhcp-is-per-device-only.md)
 
 ## Table of contents
 
@@ -25,10 +26,11 @@
 ## Design summary
 
 Smart DHCP is a small control-plane module that resolves a DHCPv4 client's MAC
-to a complete DHCP Client Template. It does not inspect or modify leases, send
-network probes, forward user traffic, or change host routing. The DHCP server
-owns packet construction; `internal/smartdhcp` owns configuration validation,
-canonical MAC indexing, and template resolution.
+to a DHCP Client Template, or reports that no policy matches so the global
+DHCP options stand. It does not inspect or modify leases, send network probes,
+forward user traffic, or change host routing. The DHCP server owns packet
+construction; `internal/smartdhcp` owns configuration validation, canonical
+MAC indexing, and template resolution.
 
 The current DHCPv4 server assembles its normal options in
 `internal/dhcpd/v4_unix.go:updateOptions`. The Smart DHCP adapter runs at the
@@ -43,16 +45,17 @@ The repository has two DHCP implementations in transition:
   and owns packet construction.
 - **Future DHCP server:** `internal/dhcpsvc` reuses the manager and the
   option-application pattern when it becomes production code.
-- **Configuration:** `internal/home/config.go` and
-  `internal/dhcpd/config.go` own the `dhcp.smart` subtree and runtime-only
-  manager reference.
-- **Lease model:** `internal/dhcpsvc/lease.go` remains unchanged. A Reservation
-  is evidence for policy administration, not policy storage.
+- **Configuration:** `internal/dhcpd/config.go` owns the `dhcp.smart` subtree;
+  `internal/home` reads and writes it through the existing configuration
+  modifier.
+- **Lease model:** `internal/dhcpsvc/lease.go` remains unchanged. Smart DHCP
+  is independent of reservations: the manager rebuilds only when the Smart
+  DHCP configuration changes.
 - **HTTP contract:** `openapi/openapi.yaml` is the source for generated
   `client_v2` API calls.
 - **Frontend:** `client_v2` provides template and policy administration UI.
 - **Lease persistence:** `data/leases.json` remains reserved for lease and
-  Reservation data.
+  DHCP Reservation data.
 
 Do not rename upstream DHCP types or move policy lookup into either DHCP
 package. This keeps the integration small and makes the later
@@ -62,11 +65,11 @@ package. This keeps the integration small and makes the later
 
 ### Public package surface
 
-`internal/smartdhcp` should have one concrete production entry point. An
-exported consumer-owned interface is unnecessary: there is one implementation,
-and adding an interface would make the boundary shallower without replacing a
-real dependency. A DHCP package may define a private local interface in tests
-if that makes its adapter easier to isolate.
+`internal/smartdhcp` has one concrete production entry point. An exported
+consumer-owned interface is unnecessary: there is one implementation, and
+adding an interface would make the boundary shallower without replacing a real
+dependency. A DHCP package may define a private local interface in tests if
+that makes its adapter easier to isolate.
 
 A minimal package surface is:
 
@@ -74,23 +77,19 @@ A minimal package surface is:
 package smartdhcp
 
 import (
-    "fmt"
     "net"
     "net/netip"
     "slices"
     "time"
-
-    "github.com/AdguardTeam/golibs/netutil"
 )
 
 type TemplateID string
-type macKey string
+type MACKey string
 
 type Config struct {
-    Enabled         bool                `yaml:"enabled"`
-    DefaultTemplate TemplateID          `yaml:"default_template"`
-    Templates       []ClientTemplate    `yaml:"templates"`
-    Policies        []DeviceDHCPPolicy `yaml:"policies"`
+    Enabled   bool                `yaml:"enabled"`
+    Templates []ClientTemplate    `yaml:"templates"`
+    Policies  []DeviceDHCPPolicy `yaml:"policies"`
 }
 
 type ClientTemplate struct {
@@ -111,121 +110,29 @@ type Resolution struct {
     LeaseDuration  time.Duration
 }
 
-type BuildReport struct {
-    OrphanPolicies []DeviceDHCPPolicy
-}
-
 type Manager struct {
-    enabled         bool
-    defaultTemplate ClientTemplate
-    templates       map[TemplateID]ClientTemplate
-    policies        map[macKey]TemplateID
+    enabled   bool
+    templates map[TemplateID]ClientTemplate
+    policies  map[MACKey]TemplateID
 }
 
-func New(c *Config, reservationMACs []net.HardwareAddr) (
-    *Manager, BuildReport, error,
-) {
-    var report BuildReport
-    if c == nil {
-        return nil, report, fmt.Errorf("nil configuration")
-    }
-    if !c.Enabled {
-        return &Manager{}, report, nil
-    }
-    if err := c.Validate(); err != nil {
-        return nil, report, err
-    }
+func New(c *Config) (*Manager, error) { /* validates and indexes c */ }
 
-    reservationKeys := make(map[macKey]struct{}, len(reservationMACs))
-    for _, mac := range reservationMACs {
-        if key, err := canonicalMAC(mac.String()); err == nil {
-            reservationKeys[key] = struct{}{}
-        }
-    }
-
-    m := &Manager{
-        enabled:   true,
-        templates: make(map[TemplateID]ClientTemplate, len(c.Templates)),
-        policies:  make(map[macKey]TemplateID, len(c.Policies)),
-    }
-    for _, t := range c.Templates {
-        t.DNSServers = slices.Clone(t.DNSServers)
-        m.templates[t.ID] = t
-    }
-    m.defaultTemplate = m.templates[c.DefaultTemplate]
-    for _, p := range c.Policies {
-        key, err := canonicalMAC(p.MAC)
-        if err != nil {
-            return nil, report, err
-        }
-        if _, active := reservationKeys[key]; !active {
-            report.OrphanPolicies = append(report.OrphanPolicies, p)
-            continue
-        }
-        m.policies[key] = p.Template
-    }
-
-    return m, report, nil
-}
-
-func (m *Manager) Resolve(mac net.HardwareAddr) (Resolution, bool) {
-    if m == nil || !m.enabled {
-        return Resolution{}, false
-    }
-    key, err := canonicalMAC(mac.String())
-    if err != nil {
-        return Resolution{}, false
-    }
-    template := m.defaultTemplate
-    if id, ok := m.policies[key]; ok {
-        template = m.templates[id]
-    }
-
-    return Resolution{
-        DefaultGateway: template.DefaultGateway,
-        DNSServers:     slices.Clone(template.DNSServers),
-        LeaseDuration:  template.LeaseDuration,
-    }, true
-}
-
-func canonicalMAC(raw string) (macKey, error) {
-    mac, err := net.ParseMAC(raw)
-    if err != nil {
-        return "", fmt.Errorf("invalid MAC %q: %w", raw, err)
-    }
-    if err := netutil.ValidateMAC(mac); err != nil {
-        return "", fmt.Errorf("invalid MAC %q: %w", raw, err)
-    }
-    return macKey(mac.String()), nil
-}
+func (m *Manager) Resolve(mac net.HardwareAddr) (Resolution, bool) { /* map lookup */ }
 ```
 
-The example uses `net.ParseMAC` before `HardwareAddr.String()`, so equivalent
-input spellings produce one lowercase, colon-separated `macKey`. `netutil` is
-the repository's existing MAC validator. `New` receives only standard-library
-MAC values for the currently known DHCP Reservations. It puts only policies
-whose canonical MAC is in that reservation set into the immutable index and
-returns the other policies in `BuildReport.OrphanPolicies`.
+`New` validates an enabled configuration, clones the template DNS slices, and
+indexes policies by canonical MAC key. A disabled configuration produces an
+inert manager. `Resolve` performs a single map lookup and returns `false` for
+an unmapped MAC, a disabled manager, or an unparseable MAC, so the caller
+preserves global DHCP behavior. The returned DNS slice is a copy. The concrete
+`Manager` is immutable and has no workers, sockets, counters, or
+`Start`/`Shutdown` methods.
 
-`Resolve` performs only a map lookup; it does not consult a lease database or
-perform I/O. The returned DNS slice is a copy. The concrete `Manager` is
-immutable and has no workers, sockets, counters, or `Start`/`Shutdown` methods.
-A new manager is built when configuration or reservation membership changes.
-
-The manager construction boundary is deliberately outside the DHCP package's
-lease types:
-
-```go
-func buildSmartManager(
-    conf *smartdhcp.Config,
-    reservationMACs []net.HardwareAddr,
-) (*smartdhcp.Manager, smartdhcp.BuildReport, error) {
-    return smartdhcp.New(conf, reservationMACs)
-}
-```
-
-The caller obtains `reservationMACs` from the current static Reservations after
-lease loading. The Smart DHCP package only sees `[]net.HardwareAddr`.
+`CanonicalMAC` parses a raw MAC string with `net.ParseMAC`, validates it with
+the repository's existing `netutil.ValidateMAC`, and uses
+`HardwareAddr.String()` so equivalent spellings collapse to one lowercase,
+colon-separated key.
 
 ### Package layout
 
@@ -239,13 +146,11 @@ internal/smartdhcp/
 ```
 
 The package must not import `internal/dhcpd` or `internal/dhcpsvc`.
-DHCP-specific
-option code stays in the consuming DHCP package.
+DHCP-specific option code stays in the consuming DHCP package.
 
 ## Configuration and persistence
 
-Store administrator intent under the optional `dhcp.smart` subtree. The
-following illustrates the complete Phase 1 shape:
+Store administrator intent under the optional `dhcp.smart` subtree:
 
 ```yaml
 dhcp:
@@ -260,12 +165,7 @@ dhcp:
     options: []
   smart:
     enabled: true
-    default_template: home
     templates:
-      - id: home
-        dns_servers: [192.168.1.1]
-        default_gateway: 192.168.1.1
-        lease_duration: 86400s
       - id: vpn
         dns_servers: [192.168.1.10, 192.168.1.11]
         default_gateway: 192.168.1.2
@@ -276,38 +176,22 @@ dhcp:
 ```
 
 The exact parent field follows the existing `ServerConfig` layout. The
-runtime-only `*smartdhcp.Manager` reference must use `yaml:"-" json:"-"` and
-must not be serialized.
+runtime-only `*smartdhcp.Manager` reference uses `yaml:"-" json:"-"` semantics
+by living outside the serialized configuration.
 
-`dhcp.smart` is absent or `enabled: false` by default. A disabled configuration
-must not require templates or policies and must not change existing DHCP
-behavior. Enabled configuration requires a non-empty default template, unique
-IDs, complete templates, valid policies, and unique canonical MAC keys.
+`dhcp.smart` is absent or `enabled: false` by default. A disabled
+configuration must not require templates or policies and must not change
+existing DHCP behavior. Enabled configuration requires unique IDs, complete
+templates, and valid policies with unique canonical MAC keys.
 
 Policies are persisted with Smart DHCP configuration, not in `leases.json`.
-The `Lease` type remains the existing MAC, IP, hostname, expiry, and static flag
-model. A policy's MAC must be cross-validated against the current DHCP
-Reservations by the owning configuration/API layer:
+The `Lease` type remains the existing MAC, IP, hostname, expiry, and static
+flag model. Reservation changes never trigger manager rebuilds or policy
+validation; the manager rebuilds only when `applySmartConfig` installs a new
+Smart DHCP configuration.
 
-- `internal/smartdhcp` validates syntax and template references without
-  importing lease code.
-- The policy API rejects a MAC that has no DHCP Reservation.
-- A policy loaded after its reservation was removed is reported in the
-  `BuildReport`, excluded from the index, and never resolved.
-- Deleting or changing a reservation never changes another policy, including
-  when an IP is reused.
-
-The DHCP lifecycle owns a rebuild operation. Before lease data is loaded, the
-atomic manager pointer is nil and global options are used. After leases load,
-the lifecycle collects current static Reservation MACs and calls
-`smartdhcp.New(&config, reservationMACs)`. It logs every orphan in the returned
-report and stores the resulting manager. Add, update, and remove Reservation
-operations repeat the same rebuild with the new MAC set. A semantic validation
-failure leaves the previous manager in place; at startup, no manager means
-global behavior.
-
-Runtime installation is all-or-nothing: validate the candidate, cross-check
-Reservations, build its complete immutable index, and then publish it. The
+Runtime installation is all-or-nothing: validate the candidate, build its
+complete immutable index, and then publish it through an atomic pointer. The
 existing `agh.ConfigModifier.Apply(ctx)` remains responsible for configuration
 persistence. It returns no error and logs write failures, so this design does
 not promise persistence rollback or I/O atomicity without a separate upstream
@@ -320,14 +204,11 @@ For an enabled, valid manager:
 1. Canonicalize the request MAC by parsing it and using
    `HardwareAddr.String()`.
 1. Look up the MAC in the policy index.
-1. If an active policy exists, select its referenced template.
-1. Otherwise select the configured Default DHCP Client Template.
-1. Return copies of the selected template's DNS values and its three option
-   values.
+1. If a policy exists, return copies of its template's three option values.
+1. Otherwise report no resolution; the caller keeps the global response.
 
-An unmapped MAC receives the default template even when it has no reservation.
-The reservation restriction applies to creating Device DHCP Policies, not to
-using the default template. An orphan policy is treated as unmapped.
+An unmapped MAC receives the global DHCP options whether or not it has a DHCP
+Reservation. Device identity for policy matching is the MAC address alone.
 
 ## DHCPv4 option application
 
@@ -338,64 +219,31 @@ packet path never observes a partially built manager:
 
 ```go
 type v4Server struct {
+    smartConf    *smartdhcp.Config
     smartManager atomic.Pointer[smartdhcp.Manager]
-}
-
-func (s *v4Server) rebuildSmartManager(
-    conf *smartdhcp.Config,
-    reservationMACs []net.HardwareAddr,
-) {
-    manager, report, err := smartdhcp.New(conf, reservationMACs)
-    if err != nil {
-        log.Error("smart DHCP configuration: %s", err)
-        return
-    }
-    for _, policy := range report.OrphanPolicies {
-        log.Warn("smart DHCP policy is orphaned: mac=%s", policy.MAC)
-    }
-    if !conf.Enabled {
-        s.smartManager.Store(nil)
-        return
-    }
-    s.smartManager.Store(manager)
+    smartValid   bool // under leasesLock; reports last rebuild outcome
 }
 ```
 
-The server starts with a nil pointer while `leases.json` is loading. After
-static Reservations are available, call `rebuildSmartManager`. Call it again
-after each Reservation add, update, or removal. A failed rebuild does not
-replace the previous manager. The implementation imports `sync/atomic` in the
-DHCP package; Smart DHCP itself remains independent of DHCP types.
+`v4Create` builds the initial manager, so the server starts with either a
+valid manager or global behavior. `applySmartConfig` validates a candidate
+configuration, installs it under the leases lock, and rebuilds the manager; a
+semantic failure logs the error and leaves the previous manager and
+configuration in place. The implementation imports `sync/atomic` in the DHCP
+package; Smart DHCP itself remains independent of DHCP types.
 
 ### Current `internal/dhcpd` path
 
 In `internal/dhcpd/v4_unix.go`, `handle` calls `s.updateOptions(req, resp)`
 after a successful DISCOVER or REQUEST handler. The handler sets the response
-message type to OFFER or ACK. Error handling returns before `updateOptions` and
-`packetHandler` subsequently writes a NAK. `updateOptions` currently:
-
-1. updates the global lease duration;
-1. adds requested implicit options; and
-1. applies explicit configured options, including deletions.
-
-Append the Smart DHCP adapter after those operations:
+message type to OFFER or ACK. `updateOptions` assembles the global lease
+duration, requested implicit options, and explicit configured options, then
+appends the Smart DHCP adapter:
 
 ```go
 func (s *v4Server) updateOptions(req, resp *dhcpv4.DHCPv4) {
     // Existing global option assembly remains first.
-    resp.UpdateOption(dhcpv4.OptIPAddressLeaseTime(s.conf.leaseTime))
-    for _, code := range req.ParameterRequestList() {
-        if val := s.implicitOpts.Get(code); val != nil {
-            resp.UpdateOption(dhcpv4.OptGeneric(code, val))
-        }
-    }
-    for code, val := range s.explicitOpts {
-        if val != nil {
-            resp.Options[code] = val
-        } else {
-            delete(resp.Options, code)
-        }
-    }
+    // ...
 
     manager := s.smartManager.Load()
     if manager == nil || !isOfferOrAck(resp) {
@@ -409,23 +257,11 @@ func (s *v4Server) updateOptions(req, resp *dhcpv4.DHCPv4) {
 }
 ```
 
-`isOfferOrAck` must inspect the response DHCP message type and accept only
-`dhcpv4.MessageTypeOffer` and `dhcpv4.MessageTypeAck`:
-
-```go
-func isOfferOrAck(resp *dhcpv4.DHCPv4) bool {
-    switch resp.MessageType() {
-    case dhcpv4.MessageTypeOffer, dhcpv4.MessageTypeAck:
-        return true
-    default:
-        return false
-    }
-}
-```
-
-This check is intentional even though the current NAK path returns before
-`updateOptions`: it protects the adapter if call order changes and makes the
-invariant testable.
+`isOfferOrAck` inspects the response DHCP message type and accepts only
+`dhcpv4.MessageTypeOffer` and `dhcpv4.MessageTypeAck`. This check is
+intentional even though the current NAK path returns before `updateOptions`:
+it protects the adapter if call order changes and makes the invariant
+testable.
 
 The DHCP-specific adapter converts the `netip.Addr` values to the forms
 required by `dhcpv4` and uses `UpdateOption`:
@@ -442,10 +278,9 @@ func applySmartOptions(resp *dhcpv4.DHCPv4, r smartdhcp.Resolution) {
 }
 ```
 
-`UpdateOption` replaces the existing option code, so the final response has one
-Option 3, one Option 6, and one Option 51. It does not touch other options.
-The manager is injected through a runtime-only field on the v4 server
-configuration; it is not part of YAML or JSON serialization.
+`UpdateOption` replaces the existing option code, so the final response has
+one Option 3, one Option 6, and one Option 51. It does not touch other
+options.
 
 ### Future `internal/dhcpsvc` reuse
 
@@ -460,11 +295,7 @@ template selection into `internal/dhcpsvc`.
 | Layer                         | Options 3, 6, and 51                      |
 | ----------------------------- | ----------------------------------------- |
 | Selected DHCP Client Template | Highest; replaces the existing option.    |
-| Explicit global DHCP option   | Used only when Smart DHCP is not applied. |
-| Implicit AdGuard Home option  | Used only when no higher value exists.    |
-
-There is no separate precedence between policy and default: the policy chooses
-the template, and the default is used when no active policy chooses one.
+| Global DHCP settings          | Used for every client without a policy.   |
 
 ## HTTP and UI integration
 
@@ -473,38 +304,34 @@ Keep Smart DHCP operations separate from static lease CRUD. Add them to
 repository's orval command. Do not hand-write generated calls or add direct
 `fetch` calls in the UI.
 
-The minimal authenticated API needs operations to:
+The authenticated API has two operations:
 
-- read, validate, and install Smart DHCP configuration;
-- create, update, and delete a DHCP Client Template;
-- set and remove a Device DHCP Policy by canonical MAC; and
-- report validation status and the effective default template.
+- `GET /control/dhcp/smart/status` returns the installed configuration and
+  validation state.
+- `POST /control/dhcp/smart/set_config` validates and installs a complete
+  configuration subtree, rejecting invalid submissions atomically.
 
-The UI needs a template list/editor, a default-template selector, and a policy
-assignment control available only for DHCP Reservations. It must show the
-policy's effective template and distinguish an unmapped device (default) from
-an orphan policy (inactive). Updating a policy must not resubmit or alter the
-static lease request/response shape.
+The UI edits templates and policies against its local state and installs the
+full configuration through `set_config`. A rejected edit surfaces the server's
+validation error and the store resynchronizes from the status endpoint. The UI
+needs a template list/editor and a policy assignment control; it must not add
+a template field to the existing static lease CRUD request.
 
 ## Validation and failure handling
 
 Validate enabled configuration before constructing a manager:
 
 - Template IDs are non-empty and unique.
-- `default_template` names an existing template.
 - DNS servers and default gateways are valid IPv4 addresses.
 - DNS server lists are non-empty and contain no duplicates.
 - Lease durations are positive whole-second values representable by the
   existing DHCPv4 lease duration field.
 - Policy MACs parse as valid hardware addresses and canonical keys are unique.
 - Policy template IDs exist.
-- API-created policy MACs have DHCP Reservations.
 
-An invalid or unavailable manager is never installed over a valid one. Existing
-DHCP continues with global options. A malformed disabled subtree may be
-reported to the configuration UI, but it must not alter the disabled behavior.
-No Smart DHCP code may enable forwarding or NAT, modify route tables, or
-forward device traffic.
+An invalid or unavailable manager is never installed over a valid one.
+Existing DHCP continues with global options. No Smart DHCP code may enable
+forwarding or NAT, modify route tables, or forward device traffic.
 
 ## Testing strategy
 
@@ -513,12 +340,10 @@ forward device traffic.
 Test validation and resolution without sleeps or network dependencies:
 
 - duplicate and empty template IDs;
-- missing or invalid default template;
 - invalid IPv4 values and lease durations;
 - duplicate policies, unknown templates, and invalid MACs;
 - equivalent MAC spellings resolving to one policy;
-- policy selection versus default selection;
-- orphan policies excluded by the cross-validation boundary;
+- policy selection versus unmapped returning no resolution;
 - disabled manager returning no resolution; and
 - mutation of a returned DNS slice not changing manager state.
 
@@ -528,7 +353,7 @@ Extend `internal/dhcpd` tests to verify:
 
 - global options are assembled before Smart DHCP values;
 - a policy template replaces Options 3, 6, and 51;
-- an unmapped MAC receives the default template;
+- an unmapped MAC keeps global options;
 - each replaced code appears once;
 - unrelated options remain unchanged;
 - disabled, invalid, or unavailable Smart DHCP preserves global behavior; and
@@ -538,10 +363,10 @@ Add the same focused adapter test when `internal/dhcpsvc` is integrated.
 
 ### API and UI tests
 
-Test authenticated template and policy CRUD, reservation cross-validation,
-semantic invalid updates, persistence round trips, generated API usage, and the
-UI's default/inactive policy states. Existing static lease CRUD regression tests
-must continue to pass unchanged.
+Test authenticated status and set-config round trips, atomic rejection of
+semantically invalid updates, persistence, generated API usage, and the UI's
+invalid banner state. Existing static lease CRUD regression tests must
+continue to pass unchanged.
 
 ## Implementation sequence
 
@@ -551,9 +376,9 @@ must continue to pass unchanged.
    manager reference without changing `Lease`.
 1. Add the `internal/dhcpd` adapter at the end of `updateOptions`, with packet
    tests for precedence and message types.
-1. Add authenticated OpenAPI operations and regenerate the client.
-1. Add the mandatory template and reservation-policy UI, then test persistence
-   and disabled behavior.
+1. Add the OpenAPI operations and regenerate the client.
+1. Add the template and policy UI, then test persistence and disabled
+   behavior.
 1. Add the same thin adapter to `internal/dhcpsvc` only when that server is
    activated.
 

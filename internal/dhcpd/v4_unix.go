@@ -74,11 +74,6 @@ type v4Server struct {
 	// succeeded.  It is false when the installed Smart DHCP configuration is
 	// semantically invalid.  It must be read and written with leasesLock held.
 	smartValid bool
-
-	// smartOrphans is the list of Device DHCP Policies whose canonical MAC has
-	// no matching DHCP Reservation, as reported by the last rebuild.  It must
-	// be read and written with leasesLock held.
-	smartOrphans []smartdhcp.DeviceDHCPPolicy
 }
 
 func (s *v4Server) enabled() (ok bool) {
@@ -194,9 +189,6 @@ func (s *v4Server) ResetLeases(leases []*dhcpsvc.Lease) (err error) {
 			continue
 		}
 	}
-
-	// Rebuild the Smart DHCP Manager now that static Reservations are available.
-	s.rebuildSmartManager()
 
 	return nil
 }
@@ -489,10 +481,6 @@ func (s *v4Server) UpdateStaticLease(l *dhcpsvc.Lease) (err error) {
 		return fmt.Errorf("adding updated static lease for %s (%s): %w", l.IP, l.HWAddr, err)
 	}
 
-	// Rebuild the Smart DHCP Manager so the updated DHCP Reservation is
-	// reflected in the active Device DHCP Policy set.
-	s.rebuildSmartManager()
-
 	return nil
 }
 
@@ -550,10 +538,6 @@ func (s *v4Server) updateStaticLease(l *dhcpsvc.Lease) (err error) {
 		return fmt.Errorf("adding static lease for %s (%s): %w", l.IP, l.HWAddr, err)
 	}
 
-	// Rebuild the Smart DHCP Manager so the new DHCP Reservation is reflected
-	// in the active Device DHCP Policy set.
-	s.rebuildSmartManager()
-
 	return nil
 }
 
@@ -586,17 +570,7 @@ func (s *v4Server) RemoveStaticLease(l *dhcpsvc.Lease) (err error) {
 	s.leasesLock.Lock()
 	defer s.leasesLock.Unlock()
 
-	err = s.rmLease(l)
-	if err != nil {
-		return err
-	}
-
-	// Rebuild the Smart DHCP Manager so the removed DHCP Reservation is
-	// reflected in the active Device DHCP Policy set; its policy, if any,
-	// becomes an orphan.
-	s.rebuildSmartManager()
-
-	return nil
+	return s.rmLease(l)
 }
 
 // addrAvailable sends an ICP request to the specified IP address.  It returns
@@ -1523,55 +1497,39 @@ func v4Create(conf *V4ServerConf, smartConf *smartdhcp.Config) (srv *v4Server, e
 
 	s.prepareOptions()
 
+	// Build the initial Smart DHCP Manager so the server starts with either a
+	// valid manager or global behavior.
+	s.rebuildSmartManager()
+
 	return s, nil
 }
 
-// staticReservationMACs returns the MAC addresses of all currently loaded
-// static DHCP Reservations.  It must be called with leasesLock held.
-func (s *v4Server) staticReservationMACs() (macs []net.HardwareAddr) {
-	macs = make([]net.HardwareAddr, 0, len(s.leases))
-	for _, l := range s.leases {
-		if l.IsStatic {
-			macs = append(macs, l.HWAddr)
-		}
-	}
-
-	return macs
-}
-
 // rebuildSmartManager builds and publishes a new Smart DHCP Manager from the
-// current Smart DHCP configuration and the currently known DHCP Reservation
-// MACs.  It must be called with leasesLock held.  A semantic validation
-// failure logs the error and leaves the previous Manager in place; at startup,
-// no Manager means global DHCP behavior.  Every orphan policy in the build
-// report is logged.  A disabled configuration clears the Manager.
+// current Smart DHCP configuration.  It must be called with leasesLock held,
+// or during server creation before the server is shared.  A semantic
+// validation failure logs the error and leaves the previous Manager in place;
+// at startup, no Manager means global DHCP behavior.  A disabled
+// configuration clears the Manager.
 func (s *v4Server) rebuildSmartManager() {
 	if s.smartConf == nil {
 		s.smartValid = true
-		s.smartOrphans = nil
 		s.smartManager.Store(nil)
 
 		return
 	}
 
-	manager, report, err := smartdhcp.New(s.smartConf, s.staticReservationMACs())
+	manager, err := smartdhcp.New(s.smartConf)
 	if err != nil {
 		log.Error("dhcpv4: smart dhcp configuration: %s", err)
 
 		// Leave the previous Manager in place but record that the current
 		// configuration is invalid so the status endpoint can report it.
 		s.smartValid = false
-		s.smartOrphans = nil
 
 		return
 	}
 
 	s.smartValid = true
-	s.smartOrphans = slices.Clone(report.OrphanPolicies)
-
-	for _, p := range report.OrphanPolicies {
-		log.Info("dhcpv4: smart dhcp policy is orphaned: mac=%s", p.MAC)
-	}
 
 	if !s.smartConf.Enabled {
 		s.smartManager.Store(nil)
@@ -1582,9 +1540,9 @@ func (s *v4Server) rebuildSmartManager() {
 	s.smartManager.Store(manager)
 }
 
-// smartSnapshot returns a consistent point-in-time copy of the installed Smart
-// DHCP configuration, the runtime validity flag, the orphan policies, and the
-// current DHCP Reservation MACs.  It is safe for concurrent use.
+// smartSnapshot returns a consistent point-in-time copy of the installed
+// Smart DHCP configuration and the runtime validity flag.  It is safe for
+// concurrent use.
 func (s *v4Server) smartSnapshot() (snap smartSnapshot) {
 	s.leasesLock.Lock()
 	defer s.leasesLock.Unlock()
@@ -1597,22 +1555,20 @@ func (s *v4Server) smartSnapshot() (snap smartSnapshot) {
 	}
 
 	snap.valid = s.smartValid
-	snap.orphans = slices.Clone(s.smartOrphans)
-	snap.reservMAC = s.staticReservationMACs()
 
 	return snap
 }
 
-// applySmartConfig replaces the installed Smart DHCP configuration with cfg,
-// rebuilds the runtime Manager, and returns the build report.  It is safe for
-// concurrent use.  A semantically invalid cfg is rejected without changing the
-// installed configuration or the runtime Manager.
-func (s *v4Server) applySmartConfig(cfg smartdhcp.Config) (report smartdhcp.BuildReport, err error) {
+// applySmartConfig replaces the installed Smart DHCP configuration with cfg
+// and rebuilds the runtime Manager.  It is safe for concurrent use.  A
+// semantically invalid cfg is rejected without changing the installed
+// configuration or the runtime Manager.
+func (s *v4Server) applySmartConfig(cfg smartdhcp.Config) (err error) {
 	s.leasesLock.Lock()
 	defer s.leasesLock.Unlock()
 
 	if err = cfg.Validate(); err != nil {
-		return report, err
+		return err
 	}
 
 	if s.smartConf == nil {
@@ -1625,7 +1581,7 @@ func (s *v4Server) applySmartConfig(cfg smartdhcp.Config) (report smartdhcp.Buil
 
 	s.rebuildSmartManager()
 
-	return smartSnapshotBuildReport(s), nil
+	return nil
 }
 
 // cloneSmartConfig returns a deep copy of cfg so that callers cannot mutate the
@@ -1638,17 +1594,8 @@ func cloneSmartConfig(cfg smartdhcp.Config) smartdhcp.Config {
 	}
 
 	return smartdhcp.Config{
-		Enabled:         cfg.Enabled,
-		DefaultTemplate: cfg.DefaultTemplate,
-		Templates:       templates,
-		Policies:        slices.Clone(cfg.Policies),
+		Enabled:   cfg.Enabled,
+		Templates: templates,
+		Policies:  slices.Clone(cfg.Policies),
 	}
-}
-
-// smartSnapshotBuildReport builds a BuildReport from the current orphan list.
-// It must be called with leasesLock held.
-func smartSnapshotBuildReport(s *v4Server) (report smartdhcp.BuildReport) {
-	report.OrphanPolicies = slices.Clone(s.smartOrphans)
-
-	return report
 }
