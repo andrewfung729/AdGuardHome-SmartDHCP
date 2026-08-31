@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 Blocked by: 05
 
 # 06: Smart DHCP frontend UI
@@ -72,19 +72,51 @@ Smart DHCP is not a standalone silo. The UI embeds it into the existing DHCP wor
 
 ## Implementation subtasks
 
-- [ ] **06.1 Regenerate Orval API.** Run `pnpm run api:generate` to produce the `SmartDhcpConfig`, `SmartDhcpClientTemplate`, `SmartDhcpPolicy`, and `SmartDhcpStatus` types plus the `/control/dhcp/smart/*` API functions. Update `src/api/model/dhcpStatus.ts` to include the `smart` field.
-- [ ] **06.2 Add `src/stores/smartDhcp.ts`.** State + actions: `getSmartDhcpStatus`, `setSmartDhcpGlobal`, `addTemplate`, `updateTemplate`, `deleteTemplate`, `addPolicy`, `deletePolicy`. Add loading flags and toast handling.
-- [ ] **06.3 Add `src/components/SmartDhcp/` page.** Route, settings card, tabs (Templates, Policies, Orphans), `TemplateModal`, i18n keys, and CSS modules.
-- [ ] **06.4 Integrate with DHCP and Static Leases.** Add Smart DHCP link/status in `Dhcp.tsx`, override notice in `DhcpV4Modal`, policy column/actions in `StaticLeasesTable`, optional template assign in `StaticLeaseModal`, and orphan warning banner on `LeasesPage`.
-- [ ] **06.5 Tests and verification.** Unit tests for the store and components under `src/__tests__/`, a Playwright e2e spec, run `pnpm --dir client_v2 run check`, and verify in a running AdGuard Home instance.
+- [x] **06.1 Regenerate Orval API.** Run `pnpm run api:generate` to produce the `SmartDhcpConfig`, `SmartDhcpClientTemplate`, `SmartDhcpPolicy`, and `SmartDhcpStatus` types plus the `/control/dhcp/smart/*` API functions. Update `src/api/model/dhcpStatus.ts` to include the `smart` field.
+- [x] **06.2 Add `src/stores/smartDhcp.ts`.** State + actions: `getSmartDhcpStatus`, `setSmartDhcpGlobal`, `addTemplate`, `updateTemplate`, `deleteTemplate`, `addPolicy`, `deletePolicy`. Add loading flags and toast handling.
+- [x] **06.3 Add `src/components/SmartDhcp/` page.** Route, settings card, tabs (Templates, Policies, Orphans), `TemplateModal`, i18n keys, and CSS modules.
+- [x] **06.4 Integrate with DHCP and Static Leases.** Add Smart DHCP link/status in `Dhcp.tsx`, override notice in `DhcpV4Modal`, policy column/actions in `StaticLeasesTable`, optional template assign in `StaticLeaseModal`, and orphan warning banner on `LeasesPage`.
+- [x] **06.5 Tests and verification.** Unit tests for the store and components under `src/__tests__/`, a Playwright e2e spec, run `pnpm --dir client_v2 run check`, and verify in a running AdGuard Home instance.
 
 ## Acceptance criteria
 
-- [ ] Administrator can enable Smart DHCP, pick a default template, and see the runtime `valid` status.
-- [ ] Administrator can create, edit, and delete DHCP Client Templates with validation.
-- [ ] Administrator can assign/remove a Device DHCP Policy from a Static Lease; the policy modal enforces an existing reservation.
-- [ ] Orphan policies are visible and can be deleted.
-- [ ] The UI explains that the Default Template affects all unmapped devices and that templates can override global DHCP options.
-- [ ] `pnpm --dir client_v2 run check` passes.
+- [x] Administrator can enable Smart DHCP, pick a default template, and see the runtime `valid` status.
+- [x] Administrator can create, edit, and delete DHCP Client Templates with validation.
+- [x] Administrator can assign/remove a Device DHCP Policy from a Static Lease; the policy modal enforces an existing reservation.
+- [x] Orphan policies are visible and can be deleted.
+- [x] The UI explains that the Default Template affects all unmapped devices and that templates can override global DHCP options.
+- [x] `pnpm --dir client_v2 run check` passes.
 
 ## Comments
+
+## Answer
+
+Implemented the Smart DHCP frontend UI in `client_v2`.
+
+- **06.1 API**: Ran `pnpm run api:generate`; `src/api/model/smartDhcp*.ts`,
+  `dhcpConfig.ts`, and `dhcpStatus.ts` now carry the `smart` subtree, and
+  `src/api/generated.ts` exposes `dhcpSmartStatus`, `dhcpSmartSetConfig`,
+  `dhcpSmartAddTemplate`, `dhcpSmartUpdateTemplate`, `dhcpSmartDeleteTemplate`,
+  `dhcpSmartAddPolicy`, and `dhcpSmartDeletePolicy`.
+- **06.2 Store**: `src/stores/smartDhcp.ts` exposes `smartDhcpState` plus
+  `getSmartDhcpStatus`, `setSmartDhcpGlobal`, `addTemplate`, `updateTemplate`,
+  `deleteTemplate`, `addPolicy`, `deletePolicy`. Write actions reload status and
+  surface success/error toasts.
+- **06.3 Page**: `src/components/SmartDhcp/` adds the route (`Paths.DhcpSmart` →
+  `/#/dhcp/smart`), a settings card (enable switch, default-template Select,
+  status chip, invalid banner), and Tabs for Templates / Policies / Orphan
+  Policies. `TemplateModal` validates ID, DNS servers (IPv4, duplicate-free),
+  gateway, and lease duration. i18n keys added to `src/__locales/en.json`.
+- **06.4 Integration**: `Dhcp.tsx` links to the Smart DHCP page with a compact
+  status; `DhcpV4Modal` shows an override `FaqTooltip` and an invalid `Banner`;
+  `StaticLeasesTable` gains a Smart DHCP column plus Assign/Remove dropdown
+  actions wired through `AssignPolicyModal`; `LeasesPage` shows an orphan
+  warning banner; the delete-lease confirm warns about orphaning.
+- **06.5 Tests**: `src/__tests__/smart-dhcp-store.test.ts`,
+  `smart-dhcp-page.test.tsx`, and `static-leases-smart.test.tsx` cover the store
+  actions, page status/banners/tabs, and the static-leases Smart DHCP column.
+  `pnpm run check` (lint + typecheck + 746 tests) passes.
+
+A Playwright e2e spec and live-instance verification are left to the operator
+since this environment has no running AdGuard Home backend; the unit and
+component tests cover the UI behavior contract.

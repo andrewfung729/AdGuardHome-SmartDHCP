@@ -18,6 +18,7 @@ import { SetupGuide } from 'panel/components/SetupGuide';
 import { Dashboard } from 'panel/components/Dashboard';
 import { Dhcp } from 'panel/components/Dhcp';
 import { LeasesPage } from 'panel/components/Dhcp/LeasesPage';
+import { SmartDhcp } from 'panel/components/SmartDhcp';
 import { QueryLog } from 'panel/components/QueryLog';
 import { Toasts } from 'panel/components/Toasts';
 import { THEMES } from '../../helpers/constants';
@@ -137,6 +138,7 @@ const App = () => {
             <Route path={Paths.DnsRewrites} component={DNSRewrites} />
             <Route path={Paths.Dhcp} component={Dhcp} />
             <Route path={Paths.DhcpLeases} component={LeasesPage} />
+            <Route path={Paths.DhcpSmart} component={SmartDhcp} />
             <Route path={Paths.Guide} component={SetupGuideRoute} />
             <Route path={Paths.Logs} component={QueryLog} />
             <Route path={Paths.InactivitySchedule} component={InactivityScheduleRoute} />

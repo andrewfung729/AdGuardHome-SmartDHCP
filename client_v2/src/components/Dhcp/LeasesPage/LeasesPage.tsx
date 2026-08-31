@@ -9,7 +9,9 @@ import { ConfirmDialog } from 'panel/common/ui/ConfirmDialog';
 import { Dropdown } from 'panel/common/ui/Dropdown';
 import { Icon } from 'panel/common/ui/Icon';
 import { Tabs } from 'panel/common/ui/Tabs';
+import { Banner } from 'panel/common/ui/Banner';
 import { RoutePath } from 'panel/components/Routes/Paths';
+import { smartDhcpState, getSmartDhcpStatus } from 'panel/stores/smartDhcp';
 import {
     dhcpState,
     addStaticLease,
@@ -55,6 +57,7 @@ export const LeasesPage = () => {
 
     onMount(() => {
         getDhcpStatus();
+        getSmartDhcpStatus();
     });
 
     const handleLeaseModalSubmit = (data: LeaseData) => {
@@ -104,6 +107,16 @@ export const LeasesPage = () => {
                 </div>
 
                 <DhcpDisabledBanner />
+
+                <Show when={smartDhcpState.orphanPolicies.length > 0}>
+                    <div class={s.banner}>
+                        <Banner
+                            variant="warning"
+                            message={intl.getMessage('dhcp_smart_orphan_warning')}
+                            data-testid="leases-orphan-banner"
+                        />
+                    </div>
+                </Show>
 
                 <div class={s.header}>
                     <h1 class={cn(theme.layout.title, theme.title.h4, theme.title.h3_tablet)}>

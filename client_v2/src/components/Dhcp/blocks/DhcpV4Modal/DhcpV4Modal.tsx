@@ -1,4 +1,4 @@
-import { createSignal, createEffect, createMemo } from 'solid-js';
+import { createSignal, createEffect, createMemo, Show } from 'solid-js';
 import type { Accessor } from 'solid-js';
 import cn from 'clsx';
 
@@ -6,7 +6,10 @@ import intl from 'panel/common/intl';
 import theme from 'panel/lib/theme';
 import { ConfigDialog } from 'panel/common/ui/ConfigDialog';
 import { Input } from 'panel/common/controls/Input';
+import { Banner } from 'panel/common/ui/Banner';
+import { FaqTooltip } from 'panel/common/ui/FaqTooltip';
 import { dhcpState } from 'panel/stores/dhcp';
+import { smartDhcpState } from 'panel/stores/smartDhcp';
 import { calculateDhcpPlaceholdersIpv4 } from 'panel/helpers/helpers';
 import { DHCP_VALUES_PLACEHOLDERS } from 'panel/helpers/constants';
 import {
@@ -185,6 +188,15 @@ export const DhcpV4Modal = (props: Props) => {
             processing={!!dhcpState.processingConfig}
             submitDisabled={!hasIpv4() || isEmptyConfig()}
         >
+            <Show when={smartDhcpState.enabled && !smartDhcpState.valid}>
+                <div class={s.smartBanner}>
+                    <Banner
+                        variant="warning"
+                        message={intl.getMessage('dhcp_smart_invalid_banner')}
+                        data-testid="dhcp-v4-smart-invalid-banner"
+                    />
+                </div>
+            </Show>
             <div class={theme.form.input}>
                 <Input
                     value={gatewayIp()}
@@ -197,6 +209,12 @@ export const DhcpV4Modal = (props: Props) => {
                     errorMessage={gatewayIpError()}
                     size="large"
                 />
+                <Show when={smartDhcpState.enabled && smartDhcpState.valid}>
+                    <FaqTooltip
+                        text={intl.getMessage('dhcp_smart_override_notice')}
+                        position="bottomRight"
+                    />
+                </Show>
             </div>
             <div class={s.formField}>
                 <span class={cn(theme.text.t3, s.formFieldLabel)}>
@@ -259,6 +277,12 @@ export const DhcpV4Modal = (props: Props) => {
                     size="large"
                     inputError={leaseDurationError()}
                 />
+                <Show when={smartDhcpState.enabled && smartDhcpState.valid}>
+                    <FaqTooltip
+                        text={intl.getMessage('dhcp_smart_override_notice')}
+                        position="bottomRight"
+                    />
+                </Show>
             </div>
         </ConfigDialog>
     );

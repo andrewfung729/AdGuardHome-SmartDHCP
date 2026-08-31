@@ -53,6 +53,10 @@ import type {
     ServerStatus,
     SetProtectionRequest,
     SetRulesRequest,
+    SmartDhcpClientTemplate,
+    SmartDhcpConfig,
+    SmartDhcpPolicy,
+    SmartDhcpStatus,
     Stats,
     StatsConfig,
     StatsParams,
@@ -637,6 +641,127 @@ export const dhcpResetLeases = async (options?: RequestInit): Promise<void> => {
     return customFetch<void>(getDhcpResetLeasesUrl(), {
         ...options,
         method: 'POST',
+    });
+};
+
+export const getDhcpSmartStatusUrl = () => {
+    return `control/dhcp/smart/status`;
+};
+
+/**
+ * @summary Gets the Smart DHCP configuration, validation status, and orphan policies
+ */
+export const dhcpSmartStatus = async (options?: RequestInit): Promise<SmartDhcpStatus> => {
+    return customFetch<SmartDhcpStatus>(getDhcpSmartStatusUrl(), {
+        ...options,
+        method: 'GET',
+    });
+};
+
+export const getDhcpSmartSetConfigUrl = () => {
+    return `control/dhcp/smart/set_config`;
+};
+
+/**
+ * @summary Validates and installs the full Smart DHCP configuration.  A semantically invalid configuration is rejected and the previous configuration is left in place.
+
+ */
+export const dhcpSmartSetConfig = async (
+    smartDhcpConfig?: SmartDhcpConfig,
+    options?: RequestInit,
+): Promise<void> => {
+    return customFetch<void>(getDhcpSmartSetConfigUrl(), {
+        ...options,
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...options?.headers },
+        body: JSON.stringify(smartDhcpConfig),
+    });
+};
+
+export const getDhcpSmartAddTemplateUrl = () => {
+    return `control/dhcp/smart/template`;
+};
+
+/**
+ * @summary Creates a DHCP Client Template
+ */
+export const dhcpSmartAddTemplate = async (
+    smartDhcpClientTemplate?: SmartDhcpClientTemplate,
+    options?: RequestInit,
+): Promise<void> => {
+    return customFetch<void>(getDhcpSmartAddTemplateUrl(), {
+        ...options,
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...options?.headers },
+        body: JSON.stringify(smartDhcpClientTemplate),
+    });
+};
+
+export const getDhcpSmartUpdateTemplateUrl = (id: string) => {
+    return `control/dhcp/smart/template/${id}`;
+};
+
+/**
+ * @summary Updates a DHCP Client Template
+ */
+export const dhcpSmartUpdateTemplate = async (
+    id: string,
+    smartDhcpClientTemplate?: SmartDhcpClientTemplate,
+    options?: RequestInit,
+): Promise<void> => {
+    return customFetch<void>(getDhcpSmartUpdateTemplateUrl(id), {
+        ...options,
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...options?.headers },
+        body: JSON.stringify(smartDhcpClientTemplate),
+    });
+};
+
+export const getDhcpSmartDeleteTemplateUrl = (id: string) => {
+    return `control/dhcp/smart/template/${id}`;
+};
+
+/**
+ * @summary Deletes a DHCP Client Template
+ */
+export const dhcpSmartDeleteTemplate = async (id: string, options?: RequestInit): Promise<void> => {
+    return customFetch<void>(getDhcpSmartDeleteTemplateUrl(id), {
+        ...options,
+        method: 'DELETE',
+    });
+};
+
+export const getDhcpSmartAddPolicyUrl = () => {
+    return `control/dhcp/smart/policy`;
+};
+
+/**
+ * @summary Creates a Device DHCP Policy mapping a MAC to a DHCP Client Template. The MAC must have a matching DHCP Reservation.
+
+ */
+export const dhcpSmartAddPolicy = async (
+    smartDhcpPolicy?: SmartDhcpPolicy,
+    options?: RequestInit,
+): Promise<void> => {
+    return customFetch<void>(getDhcpSmartAddPolicyUrl(), {
+        ...options,
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...options?.headers },
+        body: JSON.stringify(smartDhcpPolicy),
+    });
+};
+
+export const getDhcpSmartDeletePolicyUrl = (mac: string) => {
+    return `control/dhcp/smart/policy/${mac}`;
+};
+
+/**
+ * @summary Removes a Device DHCP Policy by canonical MAC
+ */
+export const dhcpSmartDeletePolicy = async (mac: string, options?: RequestInit): Promise<void> => {
+    return customFetch<void>(getDhcpSmartDeletePolicyUrl(mac), {
+        ...options,
+        method: 'DELETE',
     });
 };
 
