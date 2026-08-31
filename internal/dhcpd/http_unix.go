@@ -258,7 +258,7 @@ func (s *server) handleDHCPSetConfigV4(
 	v4Conf.ICMPTimeout = c4.ICMPTimeout
 	v4Conf.Options = c4.Options
 
-	srv4, err := v4Create(v4Conf)
+	srv4, err := v4Create(v4Conf, &s.conf.Smart)
 
 	return srv4, srv4.enabled(), err
 }
@@ -760,7 +760,7 @@ func (s *server) handleReset(w http.ResponseWriter, r *http.Request) {
 		ICMPTimeout:   DefaultDHCPTimeoutICMP,
 		notify:        s.onNotify,
 	}
-	s.srv4, _ = v4Create(v4conf)
+	s.srv4, _ = v4Create(v4conf, &s.conf.Smart)
 
 	v6conf := V6ServerConf{
 		Logger:        s.conf.Logger.With("ip_version", "6"),

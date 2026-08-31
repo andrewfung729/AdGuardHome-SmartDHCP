@@ -12,6 +12,7 @@ import (
 	"github.com/AdguardTeam/AdGuardHome/internal/aghhttp"
 	"github.com/AdguardTeam/AdGuardHome/internal/aghnet"
 	"github.com/AdguardTeam/AdGuardHome/internal/dhcpsvc"
+	"github.com/AdguardTeam/AdGuardHome/internal/smartdhcp"
 	"github.com/AdguardTeam/golibs/errors"
 	"github.com/AdguardTeam/golibs/osutil/executil"
 )
@@ -46,6 +47,12 @@ type ServerConfig struct {
 
 	Conf4 V4ServerConf `yaml:"dhcpv4"`
 	Conf6 V6ServerConf `yaml:"dhcpv6"`
+
+	// Smart is the optional Smart DHCP configuration subtree.  When enabled and
+	// valid, it advertises per-device DHCP Client Template values for DNS
+	// Server Override, Gateway, and Lease Duration in OFFER and ACK messages.
+	// When absent or disabled, existing global DHCP behavior is unchanged.
+	Smart smartdhcp.Config `yaml:"smart" json:"smart"`
 
 	// WorkDir is used to store DHCP leases.
 	//
