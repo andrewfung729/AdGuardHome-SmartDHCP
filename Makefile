@@ -28,9 +28,9 @@ GOTELEMETRY = off
 GOTOOLCHAIN = go1.26.6
 GPG_KEY = devteam@adguard.com
 GPG_KEY_PASSPHRASE = not-a-real-password
-NPM = npm
-NPM_FLAGS = --prefix $(CLIENT_DIR)
-NPM_INSTALL_FLAGS = $(NPM_FLAGS) --quiet --no-progress
+PNPM = pnpm
+PNPM_FLAGS = --dir $(CLIENT_DIR)
+PNPM_INSTALL_FLAGS = --frozen-lockfile
 RACE = 0
 REVISION = $${REVISION:-$$(git rev-parse --short HEAD)}
 SIGN = 1
@@ -107,12 +107,12 @@ build-release: $(BUILD_RELEASE_DEPS_$(FRONTEND_PREBUILT))
 	$(ENV) "$(SHELL)" ./scripts/make/build-release.sh
 
 .PHONY: js-build js-deps js-typecheck js-lint js-test js-test-e2e
-js-build:     ; $(NPM) $(NPM_FLAGS) run build-prod
-js-deps:      ; $(NPM) $(NPM_INSTALL_FLAGS) ci
-js-typecheck: ; $(NPM) $(NPM_FLAGS) run typecheck
-js-lint:      ; $(NPM) $(NPM_FLAGS) run lint
-js-test:      ; $(NPM) $(NPM_FLAGS) run test
-js-test-e2e:  ; $(NPM) $(NPM_FLAGS) run test:e2e
+js-build:     ; $(PNPM) $(PNPM_FLAGS) run build-prod
+js-deps:      ; $(PNPM) $(PNPM_FLAGS) install $(PNPM_INSTALL_FLAGS)
+js-typecheck: ; $(PNPM) $(PNPM_FLAGS) run typecheck
+js-lint:      ; $(PNPM) $(PNPM_FLAGS) run lint
+js-test:      ; $(PNPM) $(PNPM_FLAGS) run test
+js-test-e2e:  ; $(PNPM) $(PNPM_FLAGS) run test:e2e
 
 # TODO(a.garipov): Think about making RACE='1' the default for all targets.
 .PHONY: go-bench go-build go-deps go-env go-fuzz go-lint go-test go-upd-tools

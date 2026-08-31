@@ -37,7 +37,7 @@ This fork of [AdGuard Home](https://github.com/AdguardTeam/AdGuardHome) adds
 
 - Full build: `make`
 - Backend checks: `make go-check`
-- Frontend checks: `make js-lint` or `npm --prefix client_v2 run check`
+- Frontend checks: `make js-lint` or `pnpm --dir client_v2 run check`
 - Markdown checks: `make md-lint`
 
 ## Smart DHCP rules

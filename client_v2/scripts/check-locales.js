@@ -7,7 +7,7 @@
  *
  * Usage:
  *   node ./scripts/check-locales.js
- *   npm run locales:check
+ *   pnpm run locales:check
  */
 
 import { execFileSync } from 'node:child_process';
@@ -35,7 +35,7 @@ try {
     if (generated !== committed) {
         console.error('');
         console.error('ERROR: locales.generated.ts is out of date.');
-        console.error('  Run:  npm run locales:generate');
+        console.error('  Run:  pnpm run locales:generate');
         console.error('');
         exitCode = 1;
     } else {

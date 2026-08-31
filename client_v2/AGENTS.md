@@ -55,7 +55,7 @@ Playwright (e2e).
   providers)
 - **HTTP**: Native `fetch` wrapped in a single `Api` class
 - **i18n**: `@adguard/translate` with 35 bundled locales from `src/__locales/`
-  (generated from `.twosky.json` via `npm run locales:generate`)
+  (generated from `.twosky.json` via `pnpm run locales:generate`)
 - **Testing**: Vitest 4 + `@solidjs/testing-library` (unit);
   Playwright 1.56 (e2e against a real backend)
 - **Linting/Formatting**: ESLint 8 (`@typescript-eslint`, `eslint-plugin-solid`,
@@ -117,41 +117,41 @@ All commands are run from the `client_v2/` directory.
 
 | Task                                 | Command                        |
 | ------------------------------------ | ------------------------------ |
-| Dev server (proxies to backend)      | `npm run dev`                  |
-| Production build                     | `npm run build-prod`           |
-| Dev build (no server)                | `npm run build-dev`            |
-| Watch build                          | `npm run watch`                |
-| Type check                           | `npm run typecheck`            |
-| Lint                                 | `npm run lint`                 |
-| Lint + format fix                    | `npm run lint:fix`             |
-| Unit tests (single run)              | `npm run test`                 |
-| Unit tests (watch)                   | `npm run test:watch`           |
-| E2e tests                            | `npm run test:e2e`             |
-| E2e interactive UI                   | `npm run test:e2e:interactive` |
-| Locale codegen                       | `npm run locales:generate`     |
-| Locale freshness check               | `npm run locales:check`        |
-| Translation check                    | `npm run translations:check`   |
-| Full check (lint + typecheck + test) | `npm run check`                |
+| Dev server (proxies to backend)      | `pnpm run dev`                  |
+| Production build                     | `pnpm run build-prod`           |
+| Dev build (no server)                | `pnpm run build-dev`            |
+| Watch build                          | `pnpm run watch`                |
+| Type check                           | `pnpm run typecheck`            |
+| Lint                                 | `pnpm run lint`                 |
+| Lint + format fix                    | `pnpm run lint:fix`             |
+| Unit tests (single run)              | `pnpm run test`                 |
+| Unit tests (watch)                   | `pnpm run test:watch`           |
+| E2e tests                            | `pnpm run test:e2e`             |
+| E2e interactive UI                   | `pnpm run test:e2e:interactive` |
+| Locale codegen                       | `pnpm run locales:generate`     |
+| Locale freshness check               | `pnpm run locales:check`        |
+| Translation check                    | `pnpm run translations:check`   |
+| Full check (lint + typecheck + test) | `pnpm run check`                |
 
 # Contribution Instructions
 
 - You MUST verify your work with the linter, formatter, and type checker.
 
     Use the following commands:
-    - `npm run typecheck` to check for type errors
-    - `npm run lint` to run the linter
-    - `npm run lint:fix` to fix linting and formatting issues automatically
+    - `pnpm run typecheck` to check for type errors
+    - `pnpm run lint` to run the linter
+    - `pnpm run lint:fix` to fix linting and formatting issues automatically
 
 - You MUST update the unit tests for changed code. New stores, helpers, and
   components should have corresponding tests under `src/__tests__/`.
 
-- You MUST run tests with `npm run test` to verify that your changes do not
-  break existing functionality. Use `npm run check` for the full gate
+- You MUST run tests with `pnpm run test` to verify that your changes do not
+  break existing functionality. Use `pnpm run check` for the full gate
   (lint + typecheck + test).
 
 - You MUST verify UI changes against the running AdGuard Home instance, not
-  the webpack dev server. Rebuild with `npm run build-dev` (quick iteration)
-  or `npm run build-prod` (final check) — both emit to `../build/static/` —
+  the webpack dev server. Rebuild with `pnpm run build-dev` (quick iteration)
+  or `pnpm run build-prod` (final check) — both emit to `../build/static/` —
   then open `http://127.0.0.1:<bind_port>/`, where `bind_port` comes from the
   local `AdGuardHome.yaml` (commonly `3001` or `80`). Do not use webpack's
   default port `8080`; the dev server, when used, runs on `bind_port + 8000`.
@@ -336,9 +336,9 @@ must not depend on stores or components. Helpers are pure and dependency-free.
 - **E2E tests**: Playwright, configured in `playwright.config.ts`
   (`testDir: ./tests/e2e`, base URL `http://127.0.0.1:3000`). Specs run against
   a real AdGuard Home backend prepared by `scripts/prepareConfig.mjs`. E2E
-  tests are not part of `npm run check`; run them explicitly with
-  `npm run test:e2e`.
-- **All unit tests must pass before merge** (`npm run test`).
+  tests are not part of `pnpm run check`; run them explicitly with
+  `pnpm run test:e2e`.
+- **All unit tests must pass before merge** (`pnpm run test`).
 
 ## Dependency Management
 
@@ -377,14 +377,14 @@ vulnerabilities, supply-chain risk, and long-term maintenance cost.
   default `8080`. The AdGuard Home instance itself is reachable at
   `http://127.0.0.1:<bind_port>/` — commonly `3001` or `80`.
 - **Build configuration**: `BUILD_ENV` (`dev`/`prod`) is set via `cross-env`
-  in npm scripts and read from `constants.js`. `BASE_URL = 'control'` is the
+  in pnpm scripts and read from `constants.js`. `BASE_URL = 'control'` is the
   API path prefix.
 - **Path aliases**: Defined in `tsconfig.json` (`panel/*`, `Twosky`) and
   consumed by Webpack, Vitest, and ESLint. Update `tsconfig.json` when adding
   new aliases.
 - **i18n**: Locale JSON files live in `src/__locales/`. The base locale and
   language list come from the root `.twosky.json` (via the `Twosky` alias in
-  `src/helpers/twosky.ts`). Run `npm run translations:check` after editing
+  `src/helpers/twosky.ts`). Run `pnpm run translations:check` after editing
   translation files.
 - **Documentation to keep in sync**: Update this `AGENTS.md` Project Structure
   when directories change. Update `CHANGELOG.md` (root) for user-facing
@@ -460,12 +460,12 @@ friendly:
 - All user-facing strings must be localized. Add new keys to the base locale
   `src/__locales/en.json`; other locales are managed externally via Twosky.
 - Locale imports are **generated** — do not hand-edit.
-  `npm run locales:generate` regenerates
+  `pnpm run locales:generate` regenerates
   `src/common/intl/locales.generated.ts` from the language list in
   `.twosky.json`; it does not read translation string content. Do NOT run it
   after editing translation strings (e.g. adding a key to `en.json`) — it is
   only needed when `.twosky.json` changes or a locale JSON file is added or
-  removed. Use the side-effect-free `npm run locales:check` to verify
+  removed. Use the side-effect-free `pnpm run locales:check` to verify
   freshness instead.
 - Access translations via the `intl` object from `panel/common/intl`:
     - `intl.getMessage('key', values?)` — returns a plain localized string.
@@ -488,5 +488,5 @@ friendly:
   Dynamic keys cannot be statically detected, so the translation tooling will
   not pick them up and the strings will go untranslated.
 - Do not add duplicate keys to any locale file.
-- Run `npm run translations:check` after adding or editing translation keys.
+- Run `pnpm run translations:check` after adding or editing translation keys.
 - Every `aria-*` string must have its own dedicated translation key.

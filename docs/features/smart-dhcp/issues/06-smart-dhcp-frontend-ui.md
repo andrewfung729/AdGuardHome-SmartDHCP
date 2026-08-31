@@ -72,11 +72,11 @@ Smart DHCP is not a standalone silo. The UI embeds it into the existing DHCP wor
 
 ## Implementation subtasks
 
-- [ ] **06.1 Regenerate Orval API.** Run `npm run api:generate` to produce the `SmartDhcpConfig`, `SmartDhcpClientTemplate`, `SmartDhcpPolicy`, and `SmartDhcpStatus` types plus the `/control/dhcp/smart/*` API functions. Update `src/api/model/dhcpStatus.ts` to include the `smart` field.
+- [ ] **06.1 Regenerate Orval API.** Run `pnpm run api:generate` to produce the `SmartDhcpConfig`, `SmartDhcpClientTemplate`, `SmartDhcpPolicy`, and `SmartDhcpStatus` types plus the `/control/dhcp/smart/*` API functions. Update `src/api/model/dhcpStatus.ts` to include the `smart` field.
 - [ ] **06.2 Add `src/stores/smartDhcp.ts`.** State + actions: `getSmartDhcpStatus`, `setSmartDhcpGlobal`, `addTemplate`, `updateTemplate`, `deleteTemplate`, `addPolicy`, `deletePolicy`. Add loading flags and toast handling.
 - [ ] **06.3 Add `src/components/SmartDhcp/` page.** Route, settings card, tabs (Templates, Policies, Orphans), `TemplateModal`, i18n keys, and CSS modules.
 - [ ] **06.4 Integrate with DHCP and Static Leases.** Add Smart DHCP link/status in `Dhcp.tsx`, override notice in `DhcpV4Modal`, policy column/actions in `StaticLeasesTable`, optional template assign in `StaticLeaseModal`, and orphan warning banner on `LeasesPage`.
-- [ ] **06.5 Tests and verification.** Unit tests for the store and components under `src/__tests__/`, a Playwright e2e spec, run `npm --prefix client_v2 run check`, and verify in a running AdGuard Home instance.
+- [ ] **06.5 Tests and verification.** Unit tests for the store and components under `src/__tests__/`, a Playwright e2e spec, run `pnpm --dir client_v2 run check`, and verify in a running AdGuard Home instance.
 
 ## Acceptance criteria
 
@@ -85,6 +85,6 @@ Smart DHCP is not a standalone silo. The UI embeds it into the existing DHCP wor
 - [ ] Administrator can assign/remove a Device DHCP Policy from a Static Lease; the policy modal enforces an existing reservation.
 - [ ] Orphan policies are visible and can be deleted.
 - [ ] The UI explains that the Default Template affects all unmapped devices and that templates can override global DHCP options.
-- [ ] `npm --prefix client_v2 run check` passes.
+- [ ] `pnpm --dir client_v2 run check` passes.
 
 ## Comments
