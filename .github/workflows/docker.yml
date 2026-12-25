@@ -1,0 +1,121 @@
+# Build and publish the AdGuardHome-SmartDHCP Docker image to GHCR.
+#
+# Unlike upstream's .github/workflows/build.yaml, which only runs on AdGuard's
+# private infrastructure, this workflow is self-contained and runs on standard
+# GitHub-hosted runners:
+#
+#   1. Build the frontend (client_v2) with pnpm; webpack outputs to ./build.
+#   2. Cross-compile the Go binary for linux/amd64; go:embed picks up ./build.
+#   3. Reuse upstream's docker/build.Dockerfile, which packages the prebuilt
+#      binary into the final alpine image, and push it to GHCR.
+#
+# No secrets are required: GHCR authentication uses the built-in GITHUB_TOKEN.
+'name': 'docker'
+'on':
+  'push':
+    'branches':
+      - smart-dhcp-main
+    'tags':
+      - 'v*'
+  'workflow_dispatch':
+# Cancel superseded runs of the same branch.
+'concurrency':
+  'group': 'docker-${{ github.ref }}'
+  'cancel-in-progress': true
+'env':
+  'DIST_DIR': 'dist'
+  'GOOS': 'linux'
+  'GOARCH': 'amd64'
+  'REGISTRY': 'ghcr.io'
+'permissions':
+  'contents': 'read'
+  'packages': 'write'
+'jobs':
+  'build-and-push':
+    'runs-on': 'ubuntu-latest'
+    'steps':
+      - 'name': 'Check out'
+        'uses': 'actions/checkout@v4'
+        'with':
+          'persist-credentials': false
+      # Frontend: pnpm reads its version from client_v2/package.json
+      # ("packageManager": "pnpm@11.24.0").
+      - 'name': 'Set up pnpm'
+        'uses': 'pnpm/action-setup@v4'
+        'with':
+          'package_json_file': 'client_v2/package.json'
+      - 'name': 'Set up Node'
+        'uses': 'actions/setup-node@v4'
+        'with':
+          'node-version': '22'
+          'cache': 'pnpm'
+          'cache-dependency-path': 'client_v2/pnpm-lock.yaml'
+      - 'name': 'Build frontend'
+        'run': 'make VERBOSE=1 js-deps js-build'
+      # Backend: same ldflags as scripts/make/go-build.sh.  version.sh is not
+      # used because it requires full git history and a master branch.
+      - 'name': 'Set up Go'
+        'uses': 'actions/setup-go@v5'
+        'with':
+          'go-version-file': 'go.mod'
+      # BuildKit does not expand $(...) in build-args, so compute the date here.
+      - 'name': 'Set build date'
+        'run': |
+          echo "build_date=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "${GITHUB_ENV}"
+      - 'name': 'Build backend'
+        'id': 'gobuild'
+        'run': |
+          set -e -f -u
+          if echo "${GITHUB_REF_NAME}" | grep -q -E -e '^v[0-9]+\.[0-9]+\.[0-9]+'; then
+            version="${GITHUB_REF_NAME}"
+          else
+            version="v0.0.0-smartdhcp.$(git rev-parse --short HEAD)"
+          fi
+          committime="$(git log -1 --pretty=%ct)"
+          readonly version committime
+
+          mkdir -p "${DIST_DIR}/docker"
+          CGO_ENABLED='0' GOOS="${GOOS}" GOARCH="${GOARCH}" go build \
+            --ldflags="-s -w \
+              -X github.com/AdguardTeam/AdGuardHome/internal/version.version=${version} \
+              -X github.com/AdguardTeam/AdGuardHome/internal/version.channel=development \
+              -X github.com/AdguardTeam/AdGuardHome/internal/version.committime=${committime}" \
+            --trimpath \
+            -o "${DIST_DIR}/docker/AdGuardHome_${GOOS}_${GOARCH}_" \
+            .
+
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+      # Image: derive tags (branch name, git tag, short SHA) for GHCR.
+      - 'name': 'Docker meta'
+        'id': 'meta'
+        'uses': 'docker/metadata-action@v5'
+        'with':
+          'images': '${{ env.REGISTRY }}/${{ github.repository }}'
+          'tags': |
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=sha,format=short
+            type=raw,value=latest,enable={{is_default_branch}}
+      - 'name': 'Log in to GHCR'
+        'uses': 'docker/login-action@v3'
+        'with':
+          'registry': '${{ env.REGISTRY }}'
+          'username': '${{ github.actor }}'
+          'password': '${{ secrets.GITHUB_TOKEN }}'
+      # Reuse upstream's final-stage Dockerfile, which expects the prebuilt
+      # binary at ${DIST_DIR}/docker/AdGuardHome_linux_amd64_ (trailing
+      # underscore; TARGETVARIANT is empty for amd64).
+      - 'name': 'Build and push image'
+        'uses': 'docker/build-push-action@v6'
+        'with':
+          'context': '.'
+          'file': 'docker/build.Dockerfile'
+          'platforms': 'linux/amd64'
+          'push': true
+          'tags': '${{ steps.meta.outputs.tags }}'
+          'labels': '${{ steps.meta.outputs.labels }}'
+          'build-args': |
+            BUILD_DATE=${{ env.build_date }}
+            DIST_DIR=${{ env.DIST_DIR }}
+            VERSION=${{ steps.gobuild.outputs.version }}
+            VCS_REF=${{ github.sha }}

@@ -9,7 +9,9 @@ import { ConfirmDialog } from 'panel/common/ui/ConfirmDialog';
 import { Dropdown } from 'panel/common/ui/Dropdown';
 import { Icon } from 'panel/common/ui/Icon';
 import { Tabs } from 'panel/common/ui/Tabs';
+
 import { RoutePath } from 'panel/components/Routes/Paths';
+import { smartDhcpState, getSmartDhcpStatus, addPolicy } from 'panel/stores/smartDhcp';
 import {
     dhcpState,
     addStaticLease,
@@ -35,6 +37,7 @@ type LeaseData = {
     mac: string;
     ip: string;
     hostname: string;
+    template?: string;
 };
 
 export const LeasesPage = () => {
@@ -55,13 +58,21 @@ export const LeasesPage = () => {
 
     onMount(() => {
         getDhcpStatus();
+        getSmartDhcpStatus();
     });
 
-    const handleLeaseModalSubmit = (data: LeaseData) => {
+    const handleLeaseModalSubmit = async (data: LeaseData) => {
+        const { template, ...lease } = data;
+
         if (dhcpState.modalType === 'EDIT_LEASE') {
-            updateStaticLease(data);
-        } else {
-            addStaticLease(data);
+            updateStaticLease(lease);
+            return;
+        }
+
+        await addStaticLease(lease);
+
+        if (template) {
+            addPolicy({ mac: lease.mac, template });
         }
     };
 
@@ -161,6 +172,9 @@ export const LeasesPage = () => {
                         processingAdding={!!dhcpState.processingAdding}
                         processingUpdating={!!dhcpState.processingUpdating}
                         staticLeases={dhcpState.staticLeases || []}
+                        templates={
+                            smartDhcpState.enabled ? smartDhcpState.templates : undefined
+                        }
                         dhcpConfig={
                             dhcpState.v4
                                 ? {

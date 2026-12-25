@@ -11,6 +11,7 @@ import (
 
 	"github.com/AdguardTeam/AdGuardHome/internal/configmgr"
 	"github.com/AdguardTeam/AdGuardHome/internal/dhcpsvc"
+	"github.com/AdguardTeam/AdGuardHome/internal/smartdhcp"
 )
 
 type winServer struct{}
@@ -32,5 +33,7 @@ func (winServer) Stop() (err error)                                    { return 
 func (winServer) HostByIP(_ netip.Addr) (host string)                  { return "" }
 func (winServer) IPByHost(_ string) (ip netip.Addr)                    { return netip.Addr{} }
 
-func newV4Server(_ *V4ServerConf) (s DHCPServer, err error) { return winServer{}, nil }
-func newV6Server(_ V6ServerConf) (s DHCPServer, err error)  { return winServer{}, nil }
+func newV4Server(_ *V4ServerConf, _ *smartdhcp.Config) (s DHCPServer, err error) {
+	return winServer{}, nil
+}
+func newV6Server(_ V6ServerConf) (s DHCPServer, err error) { return winServer{}, nil }

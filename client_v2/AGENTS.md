@@ -59,7 +59,7 @@ Playwright (e2e).
   providers)
 - **HTTP**: Native `fetch` wrapped in a single `Api` class
 - **i18n**: `@adguard/translate` with 35 bundled locales from `src/__locales/`
-  (generated from `.twosky.json` via `npm run locales:generate`) and
+  (generated from `.twosky.json` via `pnpm run locales:generate`) and
   blocked-service group names from `src/__locales-services/` (the
   Hostlists Registry `hostlists-registry` Twosky project)
 - **Testing**: Vitest 4 + `@solidjs/testing-library` (unit);
@@ -132,33 +132,33 @@ client_v2/
 
 All commands are run from the `client_v2/` directory. If your terminal's
 working directory is the repo root (or anywhere else), `cd client_v2` first —
-never run `npm`/`npx` from the repo root.
+never run `pnpm`/`pnpm exec` from the repo root.
 
 | Task                                 | Command                        |
 | ------------------------------------ | ------------------------------ |
-| Dev server (proxies to backend)      | `npm run dev`                  |
-| Production build                     | `npm run build-prod`           |
-| Dev build (no server)                | `npm run build-dev`            |
-| Watch build                          | `npm run watch`                |
-| Storybook (component catalog)        | `npm run storybook`            |
-| Storybook static build               | `npm run build-storybook`      |
-| Type check                           | `npm run typecheck`            |
-| Lint                                 | `npm run lint`                 |
-| Lint + format fix                    | `npm run lint:fix`             |
-| Unit tests (single run)              | `npm run test`                 |
-| Unit tests (single file)             | `npm run test -- <path>`       |
-| Unit tests (watch)                   | `npm run test:watch`           |
-| E2e tests                            | `npm run test:e2e`             |
-| E2e interactive UI                   | `npm run test:e2e:interactive` |
-| Locale codegen                       | `npm run locales:generate`     |
-| Locale freshness check               | `npm run locales:check`        |
-| Translation check                    | `npm run translations:check`   |
-| Full check (lint + typecheck + test) | `npm run check`                |
+| Dev server (proxies to backend)      | `pnpm run dev`                  |
+| Production build                     | `pnpm run build-prod`           |
+| Dev build (no server)                | `pnpm run build-dev`            |
+| Watch build                          | `pnpm run watch`                |
+| Storybook (component catalog)        | `pnpm run storybook`            |
+| Storybook static build               | `pnpm run build-storybook`      |
+| Type check                           | `pnpm run typecheck`            |
+| Lint                                 | `pnpm run lint`                 |
+| Lint + format fix                    | `pnpm run lint:fix`             |
+| Unit tests (single run)              | `pnpm run test`                 |
+| Unit tests (single file)             | `pnpm run test -- <path>`       |
+| Unit tests (watch)                   | `pnpm run test:watch`           |
+| E2e tests                            | `pnpm run test:e2e`             |
+| E2e interactive UI                   | `pnpm run test:e2e:interactive` |
+| Locale codegen                       | `pnpm run locales:generate`     |
+| Locale freshness check               | `pnpm run locales:check`        |
+| Translation check                    | `pnpm run translations:check`   |
+| Full check (lint + typecheck + test) | `pnpm run check`                |
 
-> **Note**: `npm run test` runs the **entire** suite. While iterating, run a
-> single file with `npm run test -- <path>`, optionally filtered to one
+> **Note**: `pnpm run test` runs the **entire** suite. While iterating, run a
+> single file with `pnpm run test -- <path>`, optionally filtered to one
 > test by name with `-t "<name>"` (a regex matching test names containing the
-> pattern). Run `npm run check` only once, at the end — see "Fast
+> pattern). Run `pnpm run check` only once, at the end — see "Fast
 > verification loop" below.
 
 ### Fast verification loop
@@ -169,8 +169,8 @@ temp file whose path you can search.
 
 ```bash
 # If your terminal's working directory is the repo root, cd client_v2 first.
-npm run typecheck
-npm run test -- src/__tests__/stats-pages/stats-page.test.tsx -t "<name>"
+pnpm run typecheck
+pnpm run test -- src/__tests__/stats-pages/stats-page.test.tsx -t "<name>"
 ```
 
 Replace the path with the file you are working on. Do not chain these into
@@ -178,8 +178,8 @@ Replace the path with the file you are working on. Do not chain these into
 becomes the reported exit code, the redirect hides the output, and the line
 falls outside the terminal allow-list, so every run needs manual approval.
 
-Only slow commands you will re-read — the full `npm run check`,
-`npm run build-prod` — may be capped to one stable log file, reused across
+Only slow commands you will re-read — the full `pnpm run check`,
+`pnpm run build-prod` — may be capped to one stable log file, reused across
 runs; confirm the command actually ran before trusting its log. A stale log
 from an earlier run is the easiest way to "verify" a fix that was never
 checked.
@@ -202,11 +202,11 @@ disposable one the e2e suite uses, from the repository root:
 ./AdGuardHome --local-frontend -v -c /tmp/AdGuard.e2e.yaml --work-dir /tmp/AdGuard.e2e.work
 ```
 
-- `npm run test:e2e` writes that config and work dir through
+- `pnpm run test:e2e` writes that config and work dir through
   `tests/e2e/prepareConfig.mjs`; the `webServer` block in
   `playwright.config.ts` holds the exact command and the `E2E_*` values.
 - `--local-frontend` serves `../build/static/` from disk, so
-  `npm run build-dev` plus a page reload shows your change.
+  `pnpm run build-dev` plus a page reload shows your change.
 - It listens on `http://127.0.0.1:3000` (not `bind_port`) and is disposable:
   sign in with the test account in `tests/constants.ts`, not with the user's
   `.env.local` credentials. Outside CI, Playwright reuses a running instance.
@@ -218,28 +218,28 @@ disposable one the e2e suite uses, from the repository root:
     Run only the npm scripts, from the `client_v2/` directory. Do not invoke
     the underlying binaries directly (`npx eslint ...`, `npx tsc`,
     `npx vitest`, `node_modules/.bin/...`, etc.) — the scripts are the only
-    supported commands. In particular, never run `npx` from the repo root:
-    the repository has no root `package.json`, so `npx` tries to download the
-    tooling from the npm registry and can hang for minutes. Ad-hoc `npx` calls
+    supported commands. In particular, never run `pnpm exec` from the repo root:
+    the repository has no root `package.json`, so `pnpm exec` tries to download the
+    tooling from the npm registry and can hang for minutes. Ad-hoc `pnpm exec` calls
     can also install tooling into the repo root instead of
     `client_v2/node_modules`:
-    - `npm run check` — the full gate (lint + typecheck + unit tests)
-    - `npm run lint` to run the linter
-    - `npm run lint:fix` to fix linting and formatting issues automatically
-    - `npm run typecheck` to check for type errors
-    - `npm run test` to run the unit tests
-    - `npm run test -- <path> [-t "<name>"]` to run a single test file,
+    - `pnpm run check` — the full gate (lint + typecheck + unit tests)
+    - `pnpm run lint` to run the linter
+    - `pnpm run lint:fix` to fix linting and formatting issues automatically
+    - `pnpm run typecheck` to check for type errors
+    - `pnpm run test` to run the unit tests
+    - `pnpm run test -- <path> [-t "<name>"]` to run a single test file,
       optionally filtered to one test by name — see "Fast verification loop"
 
 - You MUST update the unit tests for changed code. New stores, helpers, and
   components should have corresponding tests under `src/__tests__/`.
 
-- You MUST run `npm run check` after completing your changes: lint,
+- You MUST run `pnpm run check` after completing your changes: lint,
   typecheck, and all unit tests must pass before the task is done.
 
 - You MUST verify UI changes against the running AdGuard Home instance, not
-  the webpack dev server: rebuild with `npm run build-dev` (quick iteration)
-  or `npm run build-prod` (final check) — both emit to `../build/static/` —
+  the webpack dev server: rebuild with `pnpm run build-dev` (quick iteration)
+  or `pnpm run build-prod` (final check) — both emit to `../build/static/` —
   and open `http://127.0.0.1:<bind_port>/` from the local `AdGuardHome.yaml`
   (commonly `3001` or `80`, never webpack's `8080`). See "Backend for UI
   checks" above to find or start an instance when nothing is running, or when
@@ -481,9 +481,9 @@ must not depend on stores or components. Helpers are pure and dependency-free.
 - **E2E tests**: Playwright, configured in `playwright.config.ts`
   (`testDir: ./tests/e2e`, base URL `http://127.0.0.1:3000`). Specs run against
   a real AdGuard Home backend prepared by `scripts/prepareConfig.mjs`. E2E
-  tests are not part of `npm run check`; run them explicitly with
-  `npm run test:e2e`.
-- **All unit tests must pass before merge** (`npm run test`).
+  tests are not part of `pnpm run check`; run them explicitly with
+  `pnpm run test:e2e`.
+- **All unit tests must pass before merge** (`pnpm run test`).
 
 ### Storybook
 
@@ -501,7 +501,7 @@ must not depend on stores or components. Helpers are pure and dependency-free.
   The design tokens are grouped as `Theme/*`, the icon gallery as `UI/Icons`.
 - Add or update a story when a common component's props or states change.
   Stories are typechecked and linted with the rest of `src`, so a broken
-  story fails `npm run check`.
+  story fails `pnpm run check`.
 - Storybook does not type `argTypes`, so a select control's `options` must
   come from the component, never from a hand-copied list: export the values
   as an `as const` list and derive the prop union from it
@@ -517,12 +517,12 @@ must not depend on stores or components. Helpers are pure and dependency-free.
   (`s.height_xs`). Vite has no `localsConvention: 'asIs'` value and setting
   it empties the class map; Vite's default already matches webpack.
 - `storybook-solidjs-vite` ships its own TypeScript 6 for docgen, which takes
-  over the `node_modules/.bin/tsc` link, so `npm run typecheck` runs the
+  over the `node_modules/.bin/tsc` link, so `pnpm run typecheck` runs the
   project compiler directly
   (`node ./node_modules/typescript/bin/tsc`). Keep it that way.
-- `npm run build-storybook` writes `storybook-static/` (git-ignored). It is a
+- `pnpm run build-storybook` writes `storybook-static/` (git-ignored). It is a
   local development tool: nothing from it ships and it is not run in CI.
-  Stories are still covered there by `npm run typecheck` and `npm run lint`.
+  Stories are still covered there by `pnpm run typecheck` and `pnpm run lint`.
 
 ## Dependency Management
 
@@ -561,7 +561,7 @@ vulnerabilities, supply-chain risk, and long-term maintenance cost.
   default `8080`. The AdGuard Home instance itself is reachable at
   `http://127.0.0.1:<bind_port>/` — commonly `3001` or `80`.
 - **Build configuration**: `BUILD_ENV` (`dev`/`prod`) is set via `cross-env`
-  in npm scripts and read from `constants.js`. `BASE_URL = 'control'` is the
+  in pnpm scripts and read from `constants.js`. `BASE_URL = 'control'` is the
   API path prefix.
 - **Path aliases**: Defined in `tsconfig.json` (`panel/*`, `Twosky`) and
   consumed by Webpack, Storybook, and Vitest (all read `compilerOptions.paths`
@@ -569,7 +569,7 @@ vulnerabilities, supply-chain risk, and long-term maintenance cost.
   import resolver). Update `tsconfig.json` when adding new aliases.
 - **i18n**: Locale JSON files live in `src/__locales/`. The base locale and
   language list come from the root `.twosky.json` (via the `Twosky` alias in
-  `src/helpers/twosky.ts`). Run `npm run translations:check` after editing
+  `src/helpers/twosky.ts`). Run `pnpm run translations:check` after editing
   translation files.
 - **Documentation to keep in sync**: Update this `AGENTS.md` Project Structure
   when directories change. Update `CHANGELOG.md` (root) for user-facing
@@ -675,13 +675,13 @@ friendly:
   `src/__locales/en.json`; other locales are managed externally via Twosky.
 - Locale imports and the blocked-service group map are **generated** — do not
   hand-edit `src/common/intl/locales.generated.ts` or
-  `src/common/intl/services.groups.generated.ts`. `npm run locales:generate`
+  `src/common/intl/services.groups.generated.ts`. `pnpm run locales:generate`
   reads the language lists in `.twosky.json` and the
   `servicesgroup.<id>.name` keys in `src/__locales-services/en.json`, and
   writes both files. Run it when a language or locale JSON file is added or
   removed, or when a `servicesgroup.<id>.name` key is added or removed;
   editing their values alone does not need it. Use the side-effect-free
-  `npm run locales:check` to verify freshness of both files instead.
+  `pnpm run locales:check` to verify freshness of both files instead.
 - Access translations via the `intl` object from `panel/common/intl`:
     - `intl.getMessage('key', values?)` — returns a plain localized string.
       Pass interpolation values as the second argument, referenced inside the
@@ -714,5 +714,5 @@ friendly:
   untracked, so only its `each` expression is reactive: a value read inside the
   row body must be resolved at the JSX read site, not in the mapper.
 - Do not add duplicate keys to any locale file.
-- Run `npm run translations:check` after adding or editing translation keys.
+- Run `pnpm run translations:check` after adding or editing translation keys.
 - Every `aria-*` string must have its own dedicated translation key.

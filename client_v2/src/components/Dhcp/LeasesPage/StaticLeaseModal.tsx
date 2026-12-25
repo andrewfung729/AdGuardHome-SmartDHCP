@@ -3,8 +3,10 @@ import { createSignal, createEffect, createMemo, Show } from 'solid-js';
 import intl from 'panel/common/intl';
 import theme from 'panel/lib/theme';
 import { Input } from 'panel/common/controls/Input';
+import { Select } from 'panel/common/controls/Select';
 import { Button } from 'panel/common/ui/Button';
 import { Dialog } from 'panel/common/ui/Dialog';
+import type { Template } from 'panel/stores/smartDhcp';
 import {
     validateRequiredValue,
     validateIp,
@@ -19,10 +21,11 @@ import {
 import { parseSubnetMask } from 'panel/helpers/helpers';
 import { normalizeMac } from 'panel/helpers/form';
 
-type LeaseData = {
+export type LeaseData = {
     mac: string;
     ip: string;
     hostname: string;
+    template?: string;
 };
 
 type Props = {
@@ -34,6 +37,7 @@ type Props = {
     processingUpdating: boolean;
     staticLeases: LeaseData[];
     dhcpConfig?: { gatewayIp: string; subnetMask: string };
+    templates?: Template[];
     onSubmit: (data: LeaseData) => void;
     onClose: () => void;
 };
@@ -42,6 +46,7 @@ export const StaticLeaseModal = (props: Props) => {
     const [mac, setMac] = createSignal('');
     const [ip, setIp] = createSignal('');
     const [hostname, setHostname] = createSignal('');
+    const [templateId, setTemplateId] = createSignal('');
 
     const [macError, setMacError] = createSignal('');
     const [ipError, setIpError] = createSignal('');
@@ -52,7 +57,16 @@ export const StaticLeaseModal = (props: Props) => {
         setMac(props.initialData?.mac || '');
         setIp(props.initialData?.ip || '');
         setHostname(props.initialData?.hostname || '');
+        setTemplateId(props.isEdit ? '' : (props.initialData?.template || ''));
     });
+
+    const templateOptions = () => [
+        { value: '', label: intl.getMessage('dhcp_smart_no_template') },
+        ...(props.templates || []).map((t) => ({ value: t.id, label: t.id })),
+    ];
+
+    const selectedTemplateOption = () =>
+        templateOptions().find((o) => o.value === templateId());
 
     const cidr = createMemo(() => {
         if (!props.dhcpConfig?.gatewayIp || !props.dhcpConfig?.subnetMask) {
@@ -133,11 +147,15 @@ export const StaticLeaseModal = (props: Props) => {
             return;
         }
 
-        props.onSubmit({
+        const data: LeaseData = {
             mac: normalizeMac(mac().trim()),
             ip: ip().trim(),
             hostname: hostname().trim(),
-        });
+        };
+        if (templateId()) {
+            data.template = templateId();
+        }
+        props.onSubmit(data);
     };
 
     return (
@@ -201,6 +219,26 @@ export const StaticLeaseModal = (props: Props) => {
                             onCard
                         />
                     </div>
+
+                    <Show when={!props.isEdit && (props.templates?.length || 0) > 0}>
+                        <div class={theme.form.input}>
+                            <div class={theme.text.t3}>
+                                {intl.getMessage('dhcp_smart_lease_template')}
+                            </div>
+                            <div class={theme.text.t3}>
+                                {intl.getMessage('dhcp_smart_lease_template_desc')}
+                            </div>
+                            <Select
+                                options={templateOptions()}
+                                value={selectedTemplateOption()}
+                                onChange={(option: { value: string }) =>
+                                    setTemplateId(option?.value || '')
+                                }
+                                size="responsive"
+                                height="big"
+                            />
+                        </div>
+                    </Show>
                 </div>
                 <div class={theme.dialog.footer}>
                     <Button

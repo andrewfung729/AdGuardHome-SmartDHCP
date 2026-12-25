@@ -9,10 +9,13 @@ import (
 
 	"github.com/AdguardTeam/AdGuardHome/internal/agh"
 	"github.com/AdguardTeam/AdGuardHome/internal/aghhttp"
+	"github.com/AdguardTeam/AdGuardHome/internal/configmgr"
+	"github.com/AdguardTeam/AdGuardHome/internal/smartdhcp"
 	"github.com/AdguardTeam/golibs/logutil/slogutil"
 	"github.com/AdguardTeam/golibs/netutil"
 	"github.com/AdguardTeam/golibs/testutil"
 	"github.com/stretchr/testify/require"
+	yaml "go.yaml.in/yaml/v4"
 )
 
 // testTimeout is the common timeout for tests and contexts.
@@ -84,4 +87,36 @@ func TestMain(m *testing.M) {
 	initCmdLineOpts()
 
 	testutil.DiscardLogOutput(m)
+}
+
+func TestDHCPConfigToInternal_smartPersists(t *testing.T) {
+	smart := smartdhcp.Config{
+		Enabled: true,
+		Templates: []smartdhcp.ClientTemplate{{
+			ID:             "home",
+			DNSServers:     []netip.Addr{netip.MustParseAddr("192.0.2.53")},
+			DefaultGateway: netip.MustParseAddr("192.0.2.1"),
+			LeaseDuration:  time.Hour,
+		}},
+		Policies: []smartdhcp.DeviceDHCPPolicy{{
+			MAC:      "aa:bb:cc:dd:ee:ff",
+			Template: "home",
+		}},
+	}
+	disk := &configmgr.DHCPConfig{Smart: smart}
+	encoded, err := yaml.Marshal(disk)
+	require.NoError(t, err)
+
+	var restored configmgr.DHCPConfig
+	require.NoError(t, yaml.Unmarshal(encoded, &restored))
+	require.Equal(t, smart, restored.Smart)
+
+	runtime := dhcpConfigToInternal(
+		&restored,
+		testLogger,
+		&agh.EmptyConfigModifier{},
+		&aghhttp.EmptyRegistrar{},
+		t.TempDir(),
+	)
+	require.Equal(t, smart, runtime.Smart)
 }
