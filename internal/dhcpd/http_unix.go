@@ -765,6 +765,7 @@ func (s *server) handleReset(w http.ResponseWriter, r *http.Request) {
 		HTTPReg: s.conf.HTTPReg,
 
 		LocalDomainName: s.conf.LocalDomainName,
+		Smart:           cloneSmartConfig(s.conf.Smart),
 
 		DataDir:    s.conf.DataDir,
 		dbFilePath: s.conf.dbFilePath,

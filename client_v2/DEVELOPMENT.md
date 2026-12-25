@@ -82,7 +82,7 @@ The dev server reads the backend host and port from the root
 Start the dev server:
 
 ```sh
-ppnpm run dev
+pnpm run dev
 ```
 
 By default the dev server listens on `bind_port + 8000` (for example, if the
@@ -90,7 +90,7 @@ backend runs on port `3000`, the dev server runs on `11000`). Override the
 port with the `DEV_SERVER_PORT` environment variable:
 
 ```sh
-DEV_SERVER_PORT=8080 ppnpm run dev
+DEV_SERVER_PORT=8080 pnpm run dev
 ```
 
 The server opens the main dashboard automatically. The four HTML entry points
@@ -111,19 +111,19 @@ The production build emits static assets into `../build/static/`, which the Go
 binary embeds at compile time.
 
 ```sh
-ppnpm run build-prod
+pnpm run build-prod
 ```
 
 To produce a development build without starting a server:
 
 ```sh
-ppnpm run build-dev
+pnpm run build-dev
 ```
 
 To watch for changes and rebuild continuously:
 
 ```sh
-ppnpm run watch
+pnpm run watch
 ```
 
 ## Development Workflow
@@ -143,13 +143,13 @@ ppnpm run watch
 Lint the source:
 
 ```sh
-ppnpm run lint
+pnpm run lint
 ```
 
 Auto-fix lint issues and format with Prettier:
 
 ```sh
-ppnpm run lint:fix
+pnpm run lint:fix
 ```
 
 Linting and formatting rules are defined in `.eslintrc` files and `.prettierrc`.
@@ -162,13 +162,13 @@ see [AGENTS.md](./AGENTS.md).
 Run the TypeScript compiler in check-only mode:
 
 ```sh
-ppnpm run typecheck
+pnpm run typecheck
 ```
 
 Watch mode for continuous type checking:
 
 ```sh
-ppnpm run typecheck:watch
+pnpm run typecheck:watch
 ```
 
 ### Component Catalog
@@ -196,14 +196,14 @@ pnpm run build-storybook
 Run the full local gate (lint + typecheck + unit tests) with a single command:
 
 ```sh
-ppnpm run check
+pnpm run check
 ```
 
 Unit tests (Vitest, jsdom environment):
 
 ```sh
-ppnpm run test          # single run
-ppnpm run test:watch    # watch mode
+pnpm run test          # single run
+pnpm run test:watch    # watch mode
 ```
 
 Unit tests live under `src/__tests__/` and match `*.{test,spec}.{ts,tsx}`.
@@ -212,17 +212,17 @@ Mirror the source path under `__tests__/` when adding new tests.
 End-to-end tests (Playwright):
 
 ```sh
-ppnpm run test:e2e                # run all e2e specs
-ppnpm run test:e2e:interactive    # open the Playwright UI
-ppnpm run test:e2e:debug          # debug mode
-ppnpm run test:e2e:codegen        # generate tests by recording actions
+pnpm run test:e2e                # run all e2e specs
+pnpm run test:e2e:interactive    # open the Playwright UI
+pnpm run test:e2e:debug          # debug mode
+pnpm run test:e2e:codegen        # generate tests by recording actions
 ```
 
 E2E specs live in `tests/e2e/`. They run against a real AdGuard Home backend
 that Playwright starts automatically (see the `webServer` config in
 `playwright.config.ts`). The `./AdGuardHome` binary must be present in the
 repository root for this to work. E2E tests are **not** part of
-`ppnpm run check`; run them explicitly.
+`pnpm run check`; run them explicitly.
 
 ### Translations
 
@@ -232,7 +232,7 @@ translates them (Twosky project `hostlists-registry`). After adding or editing
 translation keys, verify consistency:
 
 ```sh
-ppnpm run translations:check
+pnpm run translations:check
 ```
 
 This audits source files for `intl.getMessage` / `intl.getPlural` usage and
@@ -243,7 +243,7 @@ The locale imports and the blocked-service group map are generated and
 committed, so run:
 
 ```sh
-ppnpm run locales:generate
+pnpm run locales:generate
 ```
 
 when a language or locale JSON file is added or removed, or when a
@@ -289,7 +289,7 @@ stores.
 2. Use it via `intl.getMessage('key', values?)` or
    `intl.getPlural('key', number, values?)`.
 3. Never build keys dynamically — always pass a string literal.
-4. Run `ppnpm run translations:check` to verify.
+4. Run `pnpm run translations:check` to verify.
 
 ### Debugging in VS Code
 
@@ -298,7 +298,7 @@ stores.
 - Set breakpoints directly in `src/` files; VS Code maps them to the bundled
   output automatically.
 - For unit tests, use the Vitest VS Code extension or run
-  `ppnpm run test:watch` and attach a debugger to the Vitest process.
+  `pnpm run test:watch` and attach a debugger to the Vitest process.
 
 ## Troubleshooting
 
@@ -373,7 +373,7 @@ Stop any process occupying the dev server port or override it with
 
 ```sh
 kill $(lsof -ti :11000)
-DEV_SERVER_PORT=8080 ppnpm run dev
+DEV_SERVER_PORT=8080 pnpm run dev
 ```
 
 ### Type errors after adding imports

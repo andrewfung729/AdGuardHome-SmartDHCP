@@ -481,9 +481,9 @@ must not depend on stores or components. Helpers are pure and dependency-free.
 - **E2E tests**: Playwright, configured in `playwright.config.ts`
   (`testDir: ./tests/e2e`, base URL `http://127.0.0.1:3000`). Specs run against
   a real AdGuard Home backend prepared by `scripts/prepareConfig.mjs`. E2E
-  tests are not part of `ppnpm run check`; run them explicitly with
-  `ppnpm run test:e2e`.
-- **All unit tests must pass before merge** (`ppnpm run test`).
+  tests are not part of `pnpm run check`; run them explicitly with
+  `pnpm run test:e2e`.
+- **All unit tests must pass before merge** (`pnpm run test`).
 
 ### Storybook
 
@@ -569,7 +569,7 @@ vulnerabilities, supply-chain risk, and long-term maintenance cost.
   import resolver). Update `tsconfig.json` when adding new aliases.
 - **i18n**: Locale JSON files live in `src/__locales/`. The base locale and
   language list come from the root `.twosky.json` (via the `Twosky` alias in
-  `src/helpers/twosky.ts`). Run `ppnpm run translations:check` after editing
+  `src/helpers/twosky.ts`). Run `pnpm run translations:check` after editing
   translation files.
 - **Documentation to keep in sync**: Update this `AGENTS.md` Project Structure
   when directories change. Update `CHANGELOG.md` (root) for user-facing
@@ -714,5 +714,5 @@ friendly:
   untracked, so only its `each` expression is reactive: a value read inside the
   row body must be resolved at the JSX read site, not in the mapper.
 - Do not add duplicate keys to any locale file.
-- Run `ppnpm run translations:check` after adding or editing translation keys.
+- Run `pnpm run translations:check` after adding or editing translation keys.
 - Every `aria-*` string must have its own dedicated translation key.

@@ -43,11 +43,7 @@ func NewDefaultRegistrar(mux *http.ServeMux, wrap WrapFunc) (r *DefaultRegistrar
 var _ Registrar = (*DefaultRegistrar)(nil)
 
 // Register implements the [Registrar] interface.
-//
-// The method is included in the ServeMux pattern (Go 1.22+ syntax,
-// "METHOD /path") so that routes sharing a path but differing in method do
-// not conflict.  The wrapFn's own method check remains as a redundant guard.
 func (r *DefaultRegistrar) Register(method, path string, h http.HandlerFunc) {
 	wrapped := r.wrapFn(method, h)
-	r.mux.Handle(method+" "+path, wrapped)
+	r.mux.Handle(path, wrapped)
 }

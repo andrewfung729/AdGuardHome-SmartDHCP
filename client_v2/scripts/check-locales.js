@@ -9,7 +9,7 @@
  *
  * Usage:
  *   node ./scripts/check-locales.js
- *   ppnpm run locales:check
+ *   pnpm run locales:check
  */
 
 import { execFileSync } from 'node:child_process';

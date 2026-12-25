@@ -727,7 +727,7 @@ func (s *v4Server) commitLease(l *dhcpsvc.Lease, hostname string) {
 		l.Hostname = hostname
 	}
 
-	l.Expiry = time.Now().Add(s.conf.leaseTime)
+	l.Expiry = time.Now().Add(s.leaseDuration(l.HWAddr))
 	if prev != "" && prev != l.Hostname {
 		delete(s.hostsIndex, prev)
 	}
@@ -1060,7 +1060,7 @@ func (s *v4Server) handleDecline(req, resp *dhcpv4.DHCPv4) (err error) {
 	}
 
 	newLease.Hostname = oldLease.Hostname
-	newLease.Expiry = time.Now().Add(s.conf.leaseTime)
+	newLease.Expiry = time.Now().Add(s.leaseDuration(mac))
 
 	err = s.addLease(newLease)
 	if err != nil {
@@ -1302,6 +1302,19 @@ func (s *v4Server) applySmartDHCP(req, resp *dhcpv4.DHCPv4) {
 	}
 
 	applySmartOptions(resp, resolution)
+}
+
+// leaseDuration returns the advertised duration for a dynamic lease, or the
+// global duration when the client has no active policy.
+func (s *v4Server) leaseDuration(mac net.HardwareAddr) time.Duration {
+	manager := s.smartManager.Load()
+	if manager != nil {
+		if resolution, ok := manager.Resolve(mac); ok {
+			return resolution.LeaseDuration
+		}
+	}
+
+	return s.conf.leaseTime
 }
 
 // isOfferOrAck reports whether resp is a DHCPOFFER or DHCPACK message.  The
@@ -1606,20 +1619,4 @@ func (s *v4Server) applySmartConfig(cfg smartdhcp.Config) (err error) {
 	s.rebuildSmartManager()
 
 	return nil
-}
-
-// cloneSmartConfig returns a deep copy of cfg so that callers cannot mutate the
-// installed configuration through shared slices.
-func cloneSmartConfig(cfg smartdhcp.Config) smartdhcp.Config {
-	templates := make([]smartdhcp.ClientTemplate, len(cfg.Templates))
-	for i, t := range cfg.Templates {
-		templates[i] = t
-		templates[i].DNSServers = slices.Clone(t.DNSServers)
-	}
-
-	return smartdhcp.Config{
-		Enabled:   cfg.Enabled,
-		Templates: templates,
-		Policies:  slices.Clone(cfg.Policies),
-	}
 }

@@ -144,6 +144,21 @@ func TestV4SmartDHCP_policyTemplateApplied(t *testing.T) {
 		[]netip.Addr{netip.MustParseAddr("10.0.0.53")},
 		300*time.Second,
 	)
+
+	req, err = dhcpv4.NewRequestFromOffer(resp)
+	require.NoError(t, err)
+	resp, err = dhcpv4.NewReplyFromRequest(req)
+	require.NoError(t, err)
+	require.Equal(t, 1, s.handle(req, resp))
+	require.Equal(t, dhcpv4.MessageTypeAck, resp.MessageType())
+	assertSmartOptions(t, resp,
+		netip.MustParseAddr("10.0.0.1"),
+		[]netip.Addr{netip.MustParseAddr("10.0.0.53")},
+		300*time.Second,
+	)
+	leases := s.GetLeases(LeasesDynamic)
+	require.Len(t, leases, 1)
+	assert.WithinDuration(t, time.Now().Add(300*time.Second), leases[0].Expiry, 2*time.Second)
 }
 
 // TestV4SmartDHCP_disabledPreservesGlobal verifies that a disabled Smart DHCP

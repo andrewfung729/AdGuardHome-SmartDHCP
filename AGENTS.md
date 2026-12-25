@@ -15,8 +15,13 @@ This fork of [AdGuard Home](https://github.com/AdguardTeam/AdGuardHome) adds
 
 ## Branch model
 
-- `master` tracks `upstream/master`; do not commit fork work there.
-- `smart-dhcp-main` is the integration branch.
+- Keep `master` free of fork-specific commits.
+- Keep published Smart DHCP branches and tags intact for rollback.
+- For each upgrade, branch from the current Smart DHCP release, then rebase
+  its fork-only commits onto a verified upstream stable release tag on the new
+  branch.  Resolve conflicts and run checks before publishing the new branch.
+  Use a fork-specific version tag when releasing; never force-push an older
+  published branch.  Each release history stays linear.
 - `feature/*` branches contain focused changes.
 - `docs/*` branches are optional documentation-only branches.
 

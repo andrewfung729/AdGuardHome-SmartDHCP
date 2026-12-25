@@ -37,4 +37,3 @@ func newV4Server(_ *V4ServerConf, _ *smartdhcp.Config) (s DHCPServer, err error)
 	return winServer{}, nil
 }
 func newV6Server(_ V6ServerConf) (s DHCPServer, err error) { return winServer{}, nil }
-

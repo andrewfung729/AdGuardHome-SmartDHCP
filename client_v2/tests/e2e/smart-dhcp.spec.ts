@@ -12,7 +12,6 @@ type MockTemplate = {
 type MockPolicy = {
     mac: string;
     template: string;
-    active?: boolean;
 };
 
 type MockStaticLease = {
@@ -24,10 +23,8 @@ type MockStaticLease = {
 type MockSmartDhcpStatus = {
     enabled: boolean;
     valid: boolean;
-    default_template: string;
     templates: MockTemplate[];
     policies: MockPolicy[];
-    orphan_policies: MockPolicy[];
 };
 
 const HOME_TEMPLATE: MockTemplate = {
@@ -54,10 +51,8 @@ const WORK_TEMPLATE: MockTemplate = {
 const BASE_STATUS: MockSmartDhcpStatus = {
     enabled: false,
     valid: true,
-    default_template: 'home',
     templates: [HOME_TEMPLATE, GUEST_TEMPLATE, WORK_TEMPLATE],
-    policies: [{ mac: 'aa:bb:cc:dd:ee:ff', template: 'home', active: true }],
-    orphan_policies: [{ mac: '00:11:22:33:44:55', template: 'guest' }],
+    policies: [{ mac: 'aa:bb:cc:dd:ee:ff', template: 'home' }],
 };
 
 const makeDhcpStatusResponse = (staticLeases: MockStaticLease[] = []) => ({
@@ -83,7 +78,7 @@ type SetupOptions = {
 };
 
 const setupSmartDhcpMocks = async (page: Page, options: SetupOptions = {}) => {
-    const statusRef = { value: { ...BASE_STATUS } };
+    const statusRef = { value: structuredClone(BASE_STATUS) };
     const configPayloadRef: { value: Record<string, unknown> | null } = { value: null };
 
     const fulfillJson = (route: any, body: Record<string, unknown>) => {
@@ -106,52 +101,11 @@ const setupSmartDhcpMocks = async (page: Page, options: SetupOptions = {}) => {
         fulfillJson(route, statusRef.value);
     });
 
-    await page.route('**/control/dhcp/smart/config', async (route) => {
-        if (route.request().method() !== 'POST') {
-            route.continue();
-            return;
-        }
-
+    await page.route('**/control/dhcp/smart/set_config', async (route) => {
         const payload = await route.request().postDataJSON();
-        configPayloadRef.value = payload || null;
-
-        if (typeof payload?.enabled === 'boolean') {
-            statusRef.value.enabled = payload.enabled;
-        }
-        if (typeof payload?.default_template === 'string') {
-            statusRef.value.default_template = payload.default_template;
-        }
-
+        configPayloadRef.value = payload;
+        statusRef.value = { ...statusRef.value, ...payload, valid: true };
         fulfillJson(route, {});
-    });
-
-    await page.route('**/control/dhcp/smart/template', async (route) => {
-        if (route.request().method() === 'POST') {
-            const payload = await route.request().postDataJSON();
-            if (payload && typeof payload === 'object') {
-                statusRef.value.templates.push(payload as MockTemplate);
-            }
-            fulfillJson(route, {});
-            return;
-        }
-
-        route.continue();
-    });
-
-    await page.route('**/control/dhcp/smart/template/**', (route) => {
-        if (['PUT', 'DELETE'].includes(route.request().method())) {
-            fulfillJson(route, {});
-            return;
-        }
-        route.continue();
-    });
-
-    await page.route('**/control/dhcp/smart/policy/**', (route) => {
-        if (route.request().method() === 'DELETE') {
-            fulfillJson(route, {});
-            return;
-        }
-        route.continue();
     });
 
     return { statusRef, configPayloadRef };
@@ -173,7 +127,7 @@ test.describe('Smart DHCP Page', () => {
 
         await expect(page.getByText('Disabled', { exact: true })).toBeVisible();
 
-        const templatesTab = page.getByRole('button', { name: 'Templates' });
+        const templatesTab = page.getByRole('button', { name: 'Templates', exact: true });
         await expect(templatesTab).toBeVisible();
 
         await expect(page.getByTestId('smart-template-edit-home')).toBeVisible();
@@ -185,7 +139,6 @@ test.describe('Smart DHCP Page', () => {
         const { statusRef } = await setupSmartDhcpMocks(page);
         statusRef.value.enabled = true;
         statusRef.value.valid = false;
-        statusRef.value.default_template = '';
 
         await openSmartDhcpPage(page);
 
@@ -195,51 +148,39 @@ test.describe('Smart DHCP Page', () => {
         ).toBeVisible();
     });
 
-    test('switches between tabs and renders policies and orphans', async ({ page }) => {
+    test('switches between templates and policies', async ({ page }) => {
         await setupSmartDhcpMocks(page);
         await openSmartDhcpPage(page);
 
-        await page.getByRole('button', { name: 'Policies' }).click();
-
+        await page.getByRole('button', { name: 'Policies', exact: true }).click();
         await expect(page.getByTestId('smart-policy-row')).toHaveCount(1);
         await expect(page.getByTestId('smart-policy-delete-aa:bb:cc:dd:ee:ff')).toBeVisible();
-        await expect(page.getByText('Active', { exact: true })).toBeVisible();
 
-        await page.getByRole('button', { name: 'Orphan Policies' }).click();
-
-        await expect(page.getByTestId('smart-orphans-banner')).toBeVisible();
-        await expect(page.getByTestId('smart-orphan-row')).toHaveCount(1);
-        await expect(page.getByTestId('smart-orphan-delete-00:11:22:33:44:55')).toBeVisible();
+        await page.getByRole('button', { name: 'Templates', exact: true }).click();
+        await expect(page.getByTestId('smart-template-edit-home')).toBeVisible();
     });
 
-    test('disables delete for the default and referenced templates', async ({ page }) => {
+    test('disables delete for referenced templates', async ({ page }) => {
         await setupSmartDhcpMocks(page);
         await openSmartDhcpPage(page);
 
-        // 'home' is the default template and is referenced by an active policy.
         const homeDelete = page.getByTestId('smart-template-delete-home');
         await expect(homeDelete).toBeDisabled();
 
-        // 'guest' is referenced by an orphan policy.
         const guestDelete = page.getByTestId('smart-template-delete-guest');
-        await expect(guestDelete).toBeDisabled();
+        await expect(guestDelete).toBeEnabled();
 
-        // 'work' is neither the default nor referenced.
         const workDelete = page.getByTestId('smart-template-delete-work');
         await expect(workDelete).toBeEnabled();
     });
 
-    test('confirms before enabling Smart DHCP and sends the config', async ({ page }) => {
+    test('enables Smart DHCP and sends the full config', async ({ page }) => {
         const { configPayloadRef } = await setupSmartDhcpMocks(page);
         await openSmartDhcpPage(page);
 
         await expect(page.getByText('Disabled', { exact: true })).toBeVisible();
 
         await page.locator('label[for="smart_dhcp_enable"]').click();
-
-        await expect(page.getByText('Enable Smart DHCP?', { exact: true })).toBeVisible();
-
-        await page.getByRole('button', { name: 'Enable' }).click();
 
         await expect(page.getByText('Enabled, applying', { exact: true })).toBeVisible();
 
@@ -248,7 +189,7 @@ test.describe('Smart DHCP Page', () => {
     });
 
     test('adds a DHCP Client Template through the modal', async ({ page }) => {
-        const { statusRef } = await setupSmartDhcpMocks(page);
+        const { statusRef, configPayloadRef } = await setupSmartDhcpMocks(page);
         await openSmartDhcpPage(page);
 
         await page.getByTestId('smart-template-add').click();
@@ -271,6 +212,7 @@ test.describe('Smart DHCP Page', () => {
         expect(iotTemplate?.dns_servers).toEqual(['192.168.1.10']);
         expect(iotTemplate?.default_gateway).toBe('192.168.1.1');
         expect(iotTemplate?.lease_duration).toBe(7200);
+        expect(configPayloadRef.value?.templates).toHaveLength(4);
     });
 });
 
@@ -292,12 +234,11 @@ test.describe('Smart DHCP Static Leases integration', () => {
 
         await page.goto('/#dhcp/leases');
         await expect(page.getByRole('heading', { name: 'DHCP leases', level: 1 })).toBeVisible();
-        await expect(page.getByTestId('static-lease-delete-button')).toBeVisible();
-
-        await page.getByTestId('static-lease-delete-button').click();
+        await page.getByTestId('static-lease-actions-dropdown').click();
+        await page.getByRole('button', { name: 'Remove', exact: true }).click();
 
         await expect(
-            page.getByText('If this reservation has a Smart DHCP policy', { exact: false }),
+            page.getByText('A Smart DHCP policy for this MAC address', { exact: false }),
         ).toBeVisible();
     });
 
@@ -314,12 +255,11 @@ test.describe('Smart DHCP Static Leases integration', () => {
 
         await page.goto('/#dhcp/leases');
         await expect(page.getByRole('heading', { name: 'DHCP leases', level: 1 })).toBeVisible();
-        await expect(page.getByTestId('static-lease-delete-button')).toBeVisible();
-
-        await page.getByTestId('static-lease-delete-button').click();
+        await page.getByTestId('static-lease-actions-dropdown').click();
+        await page.getByRole('button', { name: 'Remove', exact: true }).click();
 
         await expect(
-            page.getByText('If this reservation has a Smart DHCP policy', { exact: false }),
+            page.getByText('A Smart DHCP policy for this MAC address', { exact: false }),
         ).not.toBeVisible();
     });
 });

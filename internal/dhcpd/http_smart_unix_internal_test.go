@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/AdguardTeam/AdGuardHome/internal/agh"
+	"github.com/AdguardTeam/AdGuardHome/internal/configmgr"
 	"github.com/AdguardTeam/AdGuardHome/internal/smartdhcp"
 	"github.com/AdguardTeam/golibs/testutil"
 	"github.com/stretchr/testify/assert"
@@ -204,6 +205,10 @@ func TestServer_handleSmartSetConfig(t *testing.T) {
 		require.Len(t, st.Templates, 1)
 		assert.Equal(t, wantTemplate("home", "192.168.1.1", "192.168.1.1", 60), st.Templates[0])
 		assert.Equal(t, []smartDHCPPolicyJSON{wantPolicy("aa:aa:aa:aa:aa:aa", "home")}, st.Policies)
+
+		onDisk := &configmgr.DHCPConfig{}
+		s.WriteDiskConfig(onDisk)
+		assert.Equal(t, s.conf.Smart, onDisk.Smart)
 	})
 
 	t.Run("reject_invalid_leaves_previous", func(t *testing.T) {
