@@ -16,26 +16,29 @@
           #
           # See https://github.com/actions/checkout/issues/485#issuecomment-934422611.
           'persist-credentials': false
+      - 'name': 'Set up pnpm'
+        'uses': 'pnpm/action-setup@v4'
+        'with':
+          'package_json_file': 'client_v2/package.json'
+      - 'uses': 'actions/setup-node@v7'
+        'with':
+          'node-version': '${{ env.NODE_VERSION }}'
+          'cache': 'pnpm'
+          'cache-dependency-path': 'client_v2/pnpm-lock.yaml'
       - 'name': 'Install modules'
         'run': |
           #!/bin/sh
 
           set -e -f -u -x
 
-          npm \
-              --prefix="./${{ env.CLIENT_DIR }}" \
-              ci \
-              ;
+          pnpm --dir "./${{ env.CLIENT_DIR }}" install --frozen-lockfile
       - 'name': 'Run ESLint'
         'run': |
           #!/bin/sh
 
           set -e -f -u -x
 
-          npm \
-              --prefix="./${{ env.CLIENT_DIR }}" \
-              run lint \
-              ;
+          pnpm --dir "./${{ env.CLIENT_DIR }}" run lint
   'TestJob':
     'if': |
       ${{ github.repository_owner != 'AdGuardSoftwareLimited' }}
@@ -67,15 +70,22 @@
 
           # NOTE: Only run those checks that only need Go and Go tools.
           make \
+              SHELL=bash \
               VERBOSE=1 \
               go-deps \
               go-os-check \
               go-lint \
               ;
         'shell': 'bash'
+      - 'name': 'Set up pnpm'
+        'uses': 'pnpm/action-setup@v4'
+        'with':
+          'package_json_file': 'client_v2/package.json'
       - 'uses': 'actions/setup-node@v7'
         'with':
           'node-version': '${{ env.NODE_VERSION }}'
+          'cache': 'pnpm'
+          'cache-dependency-path': 'client_v2/pnpm-lock.yaml'
       - 'name': 'Run tests'
         'shell': 'bash'
         'run': |
@@ -84,6 +94,7 @@
           set -e -f -u -x
           make \
               CLIENT_DIR=${{ env.CLIENT_DIR }} \
+              SHELL=bash \
               VERBOSE=1 \
               deps \
               test \
@@ -119,9 +130,15 @@
           'path': '~/go/pkg/mod'
           'key': "${{ runner.os }}-go-${{ hashFiles('go.sum') }}"
           'restore-keys': '${{ runner.os }}-go-'
+      - 'name': 'Set up pnpm'
+        'uses': 'pnpm/action-setup@v4'
+        'with':
+          'package_json_file': 'client_v2/package.json'
       - 'uses': 'actions/setup-node@v7'
         'with':
           'node-version': '${{ env.NODE_VERSION }}'
+          'cache': 'pnpm'
+          'cache-dependency-path': 'client_v2/pnpm-lock.yaml'
       - 'name': 'Set up Snapcraft'
         'run': |
           #!/bin/sh
@@ -146,6 +163,7 @@
           # count the number of commits within the branch.
           make \
               CLIENT_DIR=${{ env.CLIENT_DIR }} \
+              SHELL=bash \
               SIGN=0 \
               VERBOSE=1 \
               VERSION="v0.0.0-github" \

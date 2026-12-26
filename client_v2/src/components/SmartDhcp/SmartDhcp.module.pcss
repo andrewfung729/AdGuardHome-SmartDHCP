@@ -1,0 +1,183 @@
+.breadcrumbs {
+    padding: 0 16px 16px;
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 0 16px 16px;
+}
+
+.title {
+    padding: 0;
+}
+
+.settingsCard {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 16px;
+}
+
+.statusRow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.statusChip {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    line-height: 16px;
+    border: 1px solid var(--default-card-border, transparent);
+}
+
+.statusChip_enabled {
+    color: var(--success-main-text, var(--default-main-text));
+    background: var(--success-cell-background, transparent);
+}
+
+.statusChip_invalid {
+    color: var(--warning-main-text, var(--default-main-text));
+    background: var(--warning-cell-background, transparent);
+}
+
+.statusChip_disabled {
+    color: var(--secondary-main-text, var(--default-main-text));
+    background: var(--default-cell-background, transparent);
+}
+
+.defaultRow {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.banner {
+    margin: 0 16px 16px;
+}
+
+.tabs {
+    padding: 0 16px 16px;
+}
+
+.tabContent {
+    padding-top: 16px;
+}
+
+.tabDescription {
+    padding: 0 16px 16px;
+    color: var(--secondary-main-text, var(--default-main-text));
+}
+
+.emptyState {
+    padding: 24px 16px;
+    color: var(--secondary-main-text, var(--default-main-text));
+}
+
+.templateRow {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--default-card-border, transparent);
+}
+
+.templateRow:last-child {
+    border-bottom: none;
+}
+
+.templateHeader {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.templateId {
+    font-weight: 600;
+}
+
+.defaultBadge {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    line-height: 14px;
+    background: var(--primary-cell-background, transparent);
+    color: var(--primary-main-text, var(--default-main-text));
+}
+
+.templateMeta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    color: var(--secondary-main-text, var(--default-main-text));
+    font-size: 13px;
+}
+
+.templateActions {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
+}
+
+.policyRow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--default-card-border, transparent);
+    flex-wrap: wrap;
+}
+
+.policyRow:last-child {
+    border-bottom: none;
+}
+
+.policyMac {
+    font-weight: 600;
+    min-width: 160px;
+}
+
+.policyStatus {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    line-height: 14px;
+}
+
+.policyStatus_active {
+    color: var(--success-main-text, var(--default-main-text));
+    background: var(--success-cell-background, transparent);
+}
+
+.policyStatus_inactive {
+    color: var(--warning-main-text, var(--default-main-text));
+    background: var(--warning-cell-background, transparent);
+}
+
+.dnsList {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.dnsRow {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+}
+
+.dnsRemove {
+    flex-shrink: 0;
+}
+
+.addDnsButton {
+    align-self: flex-start;
+}
+
+.headerCell {
+    width: 100%;
+}

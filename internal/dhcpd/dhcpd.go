@@ -124,6 +124,8 @@ func Create(ctx context.Context, conf *ServerConfig) (s *server, err error) {
 
 			LocalDomainName: conf.LocalDomainName,
 
+			Smart: conf.Smart,
+
 			dbFilePath: filepath.Join(conf.DataDir, dataFilename),
 		},
 	}
@@ -169,7 +171,7 @@ func (s *server) setServers(
 	v4conf.notify = s.onNotify
 	v4conf.Enabled = s.conf.Enabled && v4conf.RangeStart.IsValid()
 
-	s.srv4, err = newV4Server(&v4conf)
+	s.srv4, err = newV4Server(&v4conf, &s.conf.Smart)
 	if err != nil {
 		if v4conf.Enabled {
 			return false, false, fmt.Errorf("creating dhcpv4 srv: %w", err)
@@ -254,6 +256,7 @@ func (s *server) WriteDiskConfig(dc *configmgr.DHCPConfig) {
 	dc.Enabled = s.conf.Enabled
 	dc.InterfaceName = s.conf.InterfaceName
 	dc.LocalDomainName = s.conf.LocalDomainName
+	dc.Smart = cloneSmartConfig(s.conf.Smart)
 
 	if dc.Conf4 != nil {
 		s.srv4.WriteDiskConfig4(dc.Conf4)

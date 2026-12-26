@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/netip"
 
+	"github.com/AdguardTeam/AdGuardHome/internal/smartdhcp"
 	"github.com/AdguardTeam/golibs/errors"
 	"github.com/AdguardTeam/golibs/validate"
 )
@@ -30,6 +31,9 @@ type DHCPConfig struct {
 	// TODO(e.burkov):  Probably, remove this field.  See the TODO on
 	// [dhcpd.Interface.Enabled].
 	LocalDomainName string `yaml:"local_domain_name"`
+
+	// Smart is the optional per-device DHCPv4 configuration.
+	Smart smartdhcp.Config `yaml:"smart"`
 
 	// Enabled defines if the DHCP server is enabled.
 	Enabled bool `yaml:"enabled"`
