@@ -46,7 +46,8 @@ Before you begin, install the following tools:
 
 - **Node.js** 20 LTS or newer. The project uses `@types/node` 22; a current
   LTS release is recommended.
-- **npm** 10.x or newer (bundled with Node.js).
+- **pnpm** 11.x or newer.  Install with `corepack enable` or see the
+  [pnpm installation guide](https://pnpm.io/installation).
 - **An AdGuard Home backend** running locally. The dev server proxies
   `/control` API requests to it, so a built `AdGuardHome` binary in the
   repository root (or any reachable instance) is required for the UI to
@@ -54,7 +55,7 @@ Before you begin, install the following tools:
   [HACKING.md](../HACKING.md) for building the Go backend.
 
 No global packages are required — all tooling (Webpack, ESLint, Vitest,
-Playwright, TypeScript) is installed locally via `npm install`.
+Playwright, TypeScript) is installed locally via `pnpm install`.
 
 ## Getting Started
 
@@ -65,11 +66,11 @@ All commands in this guide are run from the `client_v2/` directory.
 ```sh
 git clone https://github.com/AdguardTeam/AdGuardHome.git
 cd AdGuardHome/client_v2
-npm install
+pnpm install
 ```
 
-`npm install` also runs the Playwright browser install postinstall step. If it
-does not, run `npx playwright install` manually before running e2e tests.
+`pnpm install` also runs the Playwright browser install postinstall step. If it
+does not, run `pnpm exec playwright install` manually before running e2e tests.
 
 ### Running the Dev Server
 
@@ -81,7 +82,7 @@ The dev server reads the backend host and port from the root
 Start the dev server:
 
 ```sh
-npm run dev
+pnpm run dev
 ```
 
 By default the dev server listens on `bind_port + 8000` (for example, if the
@@ -89,7 +90,7 @@ backend runs on port `3000`, the dev server runs on `11000`). Override the
 port with the `DEV_SERVER_PORT` environment variable:
 
 ```sh
-DEV_SERVER_PORT=8080 npm run dev
+DEV_SERVER_PORT=8080 pnpm run dev
 ```
 
 The server opens the main dashboard automatically. The four HTML entry points
@@ -110,19 +111,19 @@ The production build emits static assets into `../build/static/`, which the Go
 binary embeds at compile time.
 
 ```sh
-npm run build-prod
+pnpm run build-prod
 ```
 
 To produce a development build without starting a server:
 
 ```sh
-npm run build-dev
+pnpm run build-dev
 ```
 
 To watch for changes and rebuild continuously:
 
 ```sh
-npm run watch
+pnpm run watch
 ```
 
 ## Development Workflow
@@ -142,13 +143,13 @@ npm run watch
 Lint the source:
 
 ```sh
-npm run lint
+pnpm run lint
 ```
 
 Auto-fix lint issues and format with Prettier:
 
 ```sh
-npm run lint:fix
+pnpm run lint:fix
 ```
 
 Linting and formatting rules are defined in `.eslintrc` files and `.prettierrc`.
@@ -161,13 +162,13 @@ see [AGENTS.md](./AGENTS.md).
 Run the TypeScript compiler in check-only mode:
 
 ```sh
-npm run typecheck
+pnpm run typecheck
 ```
 
 Watch mode for continuous type checking:
 
 ```sh
-npm run typecheck:watch
+pnpm run typecheck:watch
 ```
 
 ### Component Catalog
@@ -175,7 +176,7 @@ npm run typecheck:watch
 Browse the common controls and UI primitives in Storybook:
 
 ```sh
-npm run storybook
+pnpm run storybook
 ```
 
 It opens on http://localhost:6006, with a `Theme` toolbar that switches
@@ -187,7 +188,7 @@ production build stays on Webpack.
 Build the catalog as a static site into `storybook-static/` (git-ignored):
 
 ```sh
-npm run build-storybook
+pnpm run build-storybook
 ```
 
 ### Running Tests
@@ -195,14 +196,14 @@ npm run build-storybook
 Run the full local gate (lint + typecheck + unit tests) with a single command:
 
 ```sh
-npm run check
+pnpm run check
 ```
 
 Unit tests (Vitest, jsdom environment):
 
 ```sh
-npm run test          # single run
-npm run test:watch    # watch mode
+pnpm run test          # single run
+pnpm run test:watch    # watch mode
 ```
 
 Unit tests live under `src/__tests__/` and match `*.{test,spec}.{ts,tsx}`.
@@ -211,17 +212,17 @@ Mirror the source path under `__tests__/` when adding new tests.
 End-to-end tests (Playwright):
 
 ```sh
-npm run test:e2e                # run all e2e specs
-npm run test:e2e:interactive    # open the Playwright UI
-npm run test:e2e:debug          # debug mode
-npm run test:e2e:codegen        # generate tests by recording actions
+pnpm run test:e2e                # run all e2e specs
+pnpm run test:e2e:interactive    # open the Playwright UI
+pnpm run test:e2e:debug          # debug mode
+pnpm run test:e2e:codegen        # generate tests by recording actions
 ```
 
 E2E specs live in `tests/e2e/`. They run against a real AdGuard Home backend
 that Playwright starts automatically (see the `webServer` config in
 `playwright.config.ts`). The `./AdGuardHome` binary must be present in the
 repository root for this to work. E2E tests are **not** part of
-`npm run check`; run them explicitly.
+`pnpm run check`; run them explicitly.
 
 ### Translations
 
@@ -231,7 +232,7 @@ translates them (Twosky project `hostlists-registry`). After adding or editing
 translation keys, verify consistency:
 
 ```sh
-npm run translations:check
+pnpm run translations:check
 ```
 
 This audits source files for `intl.getMessage` / `intl.getPlural` usage and
@@ -242,7 +243,7 @@ The locale imports and the blocked-service group map are generated and
 committed, so run:
 
 ```sh
-npm run locales:generate
+pnpm run locales:generate
 ```
 
 when a language or locale JSON file is added or removed, or when a
@@ -250,7 +251,7 @@ when a language or locale JSON file is added or removed, or when a
 `src/__locales-services/en.json`; editing values alone does not need it.
 This writes `src/common/intl/locales.generated.ts` and
 `src/common/intl/services.groups.generated.ts`. CI verifies freshness of
-both with `npm run locales:check`.
+both with `pnpm run locales:check`.
 
 ## Common Tasks
 
@@ -288,7 +289,7 @@ stores.
 2. Use it via `intl.getMessage('key', values?)` or
    `intl.getPlural('key', number, values?)`.
 3. Never build keys dynamically — always pass a string literal.
-4. Run `npm run translations:check` to verify.
+4. Run `pnpm run translations:check` to verify.
 
 ### Debugging in VS Code
 
@@ -297,7 +298,7 @@ stores.
 - Set breakpoints directly in `src/` files; VS Code maps them to the bundled
   output automatically.
 - For unit tests, use the Vitest VS Code extension or run
-  `npm run test:watch` and attach a debugger to the Vitest process.
+  `pnpm run test:watch` and attach a debugger to the Vitest process.
 
 ## Troubleshooting
 
@@ -329,7 +330,7 @@ another server, and a connection error means nothing listens. The port is
 ports from `netstat -an -p tcp | grep LISTEN`.
 
 Otherwise start the disposable instance the e2e suite uses — no root, no
-changes to the root config. `npm run test:e2e` writes its config first (or
+changes to the root config. `pnpm run test:e2e` writes its config first (or
 call `tests/e2e/prepareConfig.mjs` with the `E2E_*` values from
 `playwright.config.ts`), then:
 
@@ -340,7 +341,7 @@ call `tests/e2e/prepareConfig.mjs` with the `E2E_*` values from
 
 Open `http://127.0.0.1:3000/` and sign in with the test account from
 `tests/constants.ts`. `--local-frontend` serves `build/static/`, so
-`npm run build-dev` in `client_v2/` is enough to see UI changes; stop it with
+`pnpm run build-dev` in `client_v2/` is enough to see UI changes; stop it with
 `kill $(lsof -ti :3000)`.
 
 ### API requests return 404 or connection refused
@@ -372,7 +373,7 @@ Stop any process occupying the dev server port or override it with
 
 ```sh
 kill $(lsof -ti :11000)
-DEV_SERVER_PORT=8080 npm run dev
+DEV_SERVER_PORT=8080 pnpm run dev
 ```
 
 ### Type errors after adding imports

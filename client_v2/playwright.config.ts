@@ -7,7 +7,7 @@ import { ADMIN_USERNAME, CONFIG_FILE_PATH, PORT, WORK_DIR_PATH } from './tests/c
 const configDir = path.dirname(fileURLToPath(import.meta.url));
 const ADMIN_PASSWORD_HASH = '$2a$10$82RqoFQEf8GcFZwhCk4GFu.KHavhWaNajpZxCkdYsHhToNRe8ljO2';
 const DNS_PORT = 5353;
-const CONFIG_SCHEMA_VERSION = 34;
+const CONFIG_SCHEMA_VERSION = 35;
 
 const shellQuote = (value: string) => `'${value.replace(/'/g, `'\\''`)}'`;
 

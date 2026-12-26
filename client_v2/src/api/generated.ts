@@ -51,6 +51,8 @@ import type {
     ServerStatus,
     SetProtectionRequest,
     SetRulesRequest,
+    SmartDhcpConfig,
+    SmartDhcpStatus,
     Stats,
     StatsParams,
     TlsConfig,
@@ -550,6 +552,40 @@ export const dhcpResetLeases = async (options?: RequestInit): Promise<void> => {
     return customFetch<void>(getDhcpResetLeasesUrl(), {
         ...options,
         method: 'POST',
+    });
+};
+
+export const getDhcpSmartStatusUrl = () => {
+    return `control/dhcp/smart/status`;
+};
+
+/**
+ * @summary Gets the Smart DHCP configuration and validation status
+ */
+export const dhcpSmartStatus = async (options?: RequestInit): Promise<SmartDhcpStatus> => {
+    return customFetch<SmartDhcpStatus>(getDhcpSmartStatusUrl(), {
+        ...options,
+        method: 'GET',
+    });
+};
+
+export const getDhcpSmartSetConfigUrl = () => {
+    return `control/dhcp/smart/set_config`;
+};
+
+/**
+ * @summary Validates and installs the full Smart DHCP configuration.  A semantically invalid configuration is rejected and the previous configuration is left in place.
+
+ */
+export const dhcpSmartSetConfig = async (
+    smartDhcpConfig?: SmartDhcpConfig,
+    options?: RequestInit,
+): Promise<void> => {
+    return customFetch<void>(getDhcpSmartSetConfigUrl(), {
+        ...options,
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...options?.headers },
+        body: JSON.stringify(smartDhcpConfig),
     });
 };
 

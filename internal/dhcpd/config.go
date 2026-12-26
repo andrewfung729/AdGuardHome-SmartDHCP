@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net"
 	"net/netip"
+	"slices"
 	"time"
 
 	"github.com/AdguardTeam/AdGuardHome/internal/agh"
@@ -13,6 +14,7 @@ import (
 	"github.com/AdguardTeam/AdGuardHome/internal/aghnet"
 	"github.com/AdguardTeam/AdGuardHome/internal/configmgr"
 	"github.com/AdguardTeam/AdGuardHome/internal/dhcpsvc"
+	"github.com/AdguardTeam/AdGuardHome/internal/smartdhcp"
 	"github.com/AdguardTeam/golibs/errors"
 	"github.com/AdguardTeam/golibs/osutil/executil"
 )
@@ -51,6 +53,9 @@ type ServerConfig struct {
 	// TODO(e.burkov):  Probably, remove this field.  See the TODO on
 	// [Interface.Enabled].
 	LocalDomainName string
+
+	// Smart is the optional per-device DHCPv4 configuration.
+	Smart smartdhcp.Config
 
 	// DataDir is used to store DHCP leases.
 	DataDir string
@@ -307,4 +312,20 @@ type V6ServerConf struct {
 
 	// RAAllowSLAAC defines whether to send ICMPv6.RA packets with MO flags.
 	RAAllowSLAAC bool
+}
+
+// cloneSmartConfig returns a deep copy of cfg so that callers cannot mutate the
+// installed configuration through shared slices.
+func cloneSmartConfig(cfg smartdhcp.Config) smartdhcp.Config {
+	templates := make([]smartdhcp.ClientTemplate, len(cfg.Templates))
+	for i, t := range cfg.Templates {
+		templates[i] = t
+		templates[i].DNSServers = slices.Clone(t.DNSServers)
+	}
+
+	return smartdhcp.Config{
+		Enabled:   cfg.Enabled,
+		Templates: templates,
+		Policies:  slices.Clone(cfg.Policies),
+	}
 }

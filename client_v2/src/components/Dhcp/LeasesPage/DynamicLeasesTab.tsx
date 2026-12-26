@@ -9,6 +9,7 @@ type LeaseData = {
     mac: string;
     ip: string;
     hostname: string;
+    template?: string;
 };
 
 export const DynamicLeasesTab = () => {

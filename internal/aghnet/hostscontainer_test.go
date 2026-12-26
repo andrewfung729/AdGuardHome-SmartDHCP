@@ -101,20 +101,14 @@ func TestNewHostsContainer(t *testing.T) {
 
 	t.Run("nil_fs", func(t *testing.T) {
 		ctx := testutil.ContextWithTimeout(t, testTimeout)
-		require.Panics(t, func() {
-			watcher := aghtest.NewFSWatcher()
-			// Those shouldn't panic.
-			watcher.OnAdd = func(_ string) (err error) { return nil }
-			watcher.OnEvents = func() (e <-chan struct{}) { return nil }
-			watcher.OnShutdown = func(_ context.Context) (err error) { return nil }
-
-			_, _ = aghnet.NewHostsContainer(ctx, testLogger, nil, watcher, p)
+		require.PanicsWithValue(t, "hosts container: nil filesystem", func() {
+			_, _ = aghnet.NewHostsContainer(ctx, testLogger, nil, aghtest.NewFSWatcher(), p)
 		})
 	})
 
 	t.Run("nil_watcher", func(t *testing.T) {
-		require.Panics(t, func() {
-			ctx := testutil.ContextWithTimeout(t, testTimeout)
+		ctx := testutil.ContextWithTimeout(t, testTimeout)
+		require.PanicsWithValue(t, "hosts container: nil watcher", func() {
 			_, _ = aghnet.NewHostsContainer(ctx, testLogger, testFS, nil, p)
 		})
 	})

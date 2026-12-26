@@ -56,7 +56,7 @@ const ErrNoHostsPaths errors.Error = "no valid paths to hosts files provided"
 // NewHostsContainer creates a container of hosts that watches the paths with w.
 // paths shouldn't be empty, and each path should be relative and refer either a
 // file or a directory in fsys.  fsys should be a filesystem mounted at the
-// operating system root.  l and w must not be nil.
+// operating system root.  l, fsys, and w must not be nil.
 //
 // TODO(e.burkov):  Add configuration.
 //
@@ -70,16 +70,14 @@ func NewHostsContainer(
 ) (hc *HostsContainer, err error) {
 	defer func() { err = errors.Annotate(err, "%s: %w", hostsContainerPrefix) }()
 
-	if len(paths) == 0 {
-		return nil, ErrNoHostsPaths
-	}
-
 	var patterns []string
-	patterns, err = pathsToPatterns(fsys, paths)
+	patterns, err = hostsPatterns(fsys, paths)
 	if err != nil {
 		return nil, err
-	} else if len(patterns) == 0 {
-		return nil, ErrNoHostsPaths
+	}
+
+	if w == nil {
+		panic(hostsContainerPrefix + ": nil watcher")
 	}
 
 	hc = &HostsContainer{
@@ -155,6 +153,26 @@ func (hc *HostsContainer) ByAddr(addr netip.Addr) (names []string) {
 // ByName implements the [hostsfile.Storage] interface for *HostsContainer.
 func (hc *HostsContainer) ByName(name string) (addrs []netip.Addr) {
 	return hc.current.Load().ByName(name)
+}
+
+// hostsPatterns validates the filesystem and requires at least one usable path.
+func hostsPatterns(fsys fs.FS, paths []string) (patterns []string, err error) {
+	if len(paths) == 0 {
+		return nil, ErrNoHostsPaths
+	}
+
+	// A nil dereference can exhaust the goroutine stack on Windows before
+	// the caller can recover the panic.
+	if fsys == nil {
+		panic(hostsContainerPrefix + ": nil filesystem")
+	}
+
+	patterns, err = pathsToPatterns(fsys, paths)
+	if err == nil && len(patterns) == 0 {
+		return nil, ErrNoHostsPaths
+	}
+
+	return patterns, err
 }
 
 // pathsToPatterns converts paths into patterns compatible with fs.Glob.
