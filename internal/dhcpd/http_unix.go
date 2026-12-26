@@ -272,7 +272,7 @@ func (s *server) handleDHCPSetConfigV4(
 	v4Conf.ICMPTimeout = c4.ICMPTimeout
 	v4Conf.Options = c4.Options
 
-	srv4, err := newV4Server(v4Conf)
+	srv4, err := newV4Server(v4Conf, &s.conf.Smart)
 
 	return srv4, srv4.enabled(), err
 }
@@ -765,6 +765,7 @@ func (s *server) handleReset(w http.ResponseWriter, r *http.Request) {
 		HTTPReg: s.conf.HTTPReg,
 
 		LocalDomainName: s.conf.LocalDomainName,
+		Smart:           cloneSmartConfig(s.conf.Smart),
 
 		DataDir:    s.conf.DataDir,
 		dbFilePath: s.conf.dbFilePath,
@@ -776,7 +777,7 @@ func (s *server) handleReset(w http.ResponseWriter, r *http.Request) {
 		ICMPTimeout:   DefaultDHCPTimeoutICMP,
 		notify:        s.onNotify,
 	}
-	s.srv4, _ = newV4Server(v4conf)
+	s.srv4, _ = newV4Server(v4conf, &s.conf.Smart)
 
 	v6conf := V6ServerConf{
 		Logger:        s.conf.Logger.With("ip_version", "6"),
@@ -814,4 +815,7 @@ func (s *server) registerHandlers() {
 	s.conf.HTTPReg.Register(http.MethodPost, "/control/dhcp/update_static_lease", s.handleDHCPUpdateStaticLease)
 	s.conf.HTTPReg.Register(http.MethodPost, "/control/dhcp/reset", s.handleReset)
 	s.conf.HTTPReg.Register(http.MethodPost, "/control/dhcp/reset_leases", s.handleResetLeases)
+
+	s.conf.HTTPReg.Register(http.MethodGet, "/control/dhcp/smart/status", s.handleSmartDHCPStatus)
+	s.conf.HTTPReg.Register(http.MethodPost, "/control/dhcp/smart/set_config", s.handleSmartDHCPSetConfig)
 }

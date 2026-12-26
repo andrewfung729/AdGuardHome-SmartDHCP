@@ -1,4 +1,4 @@
-import { createSignal, createMemo } from 'solid-js';
+import { createSignal, Show } from 'solid-js';
 import cn from 'clsx';
 
 import intl from 'panel/common/intl';
@@ -16,13 +16,19 @@ type StaticLease = {
     hostname: string;
 };
 
+type SmartPolicy = { mac: string; template: string; active?: boolean };
+
 type Props = {
     staticLeases: StaticLease[];
     processingDeleting: boolean;
     processingUpdating: boolean;
+    smartPolicies?: SmartPolicy[];
+    smartEnabled?: boolean;
     onEdit: (lease: StaticLease) => void;
     onDelete: (lease: StaticLease) => void;
     onRefresh: () => void;
+    onAssignTemplate?: (lease: StaticLease) => void;
+    onRemovePolicy?: (lease: StaticLease) => void;
 };
 
 export const StaticLeasesTable = (props: Props) => {
@@ -43,76 +49,122 @@ export const StaticLeasesTable = (props: Props) => {
         setOpenMenuId(null);
     };
 
-    const columns = createMemo<TableColumn<StaticLease>[]>(() => [
-        {
-            key: 'mac',
-            header: {
-                text: intl.getMessage('dhcp_table_mac_address'),
-                className: s.headerCell,
-            },
-            accessor: 'mac',
-            sortable: true,
-            render: (value: string) => (
-                <div class={theme.table.cell}>
-                    <span class={theme.table.cellLabel}>
-                        {intl.getMessage('dhcp_table_mac_address')}
-                    </span>
-                    <div class={theme.table.cellValueText}>
-                        <span class={theme.common.textOverflow}>{value}</span>
+    const handleAssign = (row: StaticLease) => {
+        props.onAssignTemplate?.(row);
+        setOpenMenuId(null);
+    };
+
+    const handleRemovePolicy = (row: StaticLease) => {
+        props.onRemovePolicy?.(row);
+        setOpenMenuId(null);
+    };
+
+    const policyFor = (row: StaticLease) =>
+        props.smartPolicies?.find((p) => p.mac.toLowerCase() === row.mac.toLowerCase());
+
+    const showSmartColumn = () => !!props.smartEnabled;
+
+    const columns = (): TableColumn<StaticLease>[] => {
+        const base: TableColumn<StaticLease>[] = [
+            {
+                key: 'mac',
+                header: {
+                    text: intl.getMessage('dhcp_table_mac_address'),
+                    class: s.headerCell,
+                },
+                accessor: 'mac',
+                sortable: true,
+                render: (value: string) => (
+                    <div class={theme.table.cell}>
+                        <span class={theme.table.cellLabel}>
+                            {intl.getMessage('dhcp_table_mac_address')}
+                        </span>
+                        <div class={theme.table.cellValueText}>
+                            <span class={theme.common.textOverflow}>{value}</span>
+                        </div>
                     </div>
-                </div>
-            ),
-        },
-        {
-            key: 'ip',
-            header: {
-                text: intl.getMessage('dhcp_table_ip_address'),
-                className: s.headerCell,
+                ),
             },
-            accessor: 'ip',
-            sortable: true,
-            sortFn: sortIp,
-            render: (value: string) => (
-                <div class={theme.table.cell}>
-                    <span class={theme.table.cellLabel}>
-                        {intl.getMessage('dhcp_table_ip_address')}
-                    </span>
-                    <div class={theme.table.cellValueText}>
-                        <span>{value}</span>
+            {
+                key: 'ip',
+                header: {
+                    text: intl.getMessage('dhcp_table_ip_address'),
+                    class: s.headerCell,
+                },
+                accessor: 'ip',
+                sortable: true,
+                sortFn: sortIp,
+                render: (value: string) => (
+                    <div class={theme.table.cell}>
+                        <span class={theme.table.cellLabel}>
+                            {intl.getMessage('dhcp_table_ip_address')}
+                        </span>
+                        <div class={theme.table.cellValueText}>
+                            <span>{value}</span>
+                        </div>
                     </div>
-                </div>
-            ),
-        },
-        {
-            key: 'hostname',
-            header: {
-                text: intl.getMessage('dhcp_table_hostname'),
-                className: s.headerCell,
+                ),
             },
-            accessor: 'hostname',
-            sortable: true,
-            render: (value: string) => (
-                <div class={theme.table.cell}>
-                    <span class={theme.table.cellLabel}>
-                        {intl.getMessage('dhcp_table_hostname')}
-                    </span>
-                    <div class={theme.table.cellValueText}>
-                        <span class={theme.common.twoRowsOverflow}>{value}</span>
+            {
+                key: 'hostname',
+                header: {
+                    text: intl.getMessage('dhcp_table_hostname'),
+                    class: s.headerCell,
+                },
+                accessor: 'hostname',
+                sortable: true,
+                render: (value: string) => (
+                    <div class={theme.table.cell}>
+                        <span class={theme.table.cellLabel}>
+                            {intl.getMessage('dhcp_table_hostname')}
+                        </span>
+                        <div class={theme.table.cellValueText}>
+                            <span class={theme.common.twoRowsOverflow}>{value}</span>
+                        </div>
                     </div>
-                </div>
-            ),
-        },
-        {
+                ),
+            },
+        ];
+
+        if (showSmartColumn()) {
+            base.push({
+                key: 'smart_dhcp',
+                header: {
+                    text: intl.getMessage('dhcp_smart_lease_column'),
+                    class: s.headerCell,
+                },
+                accessor: 'mac',
+                sortable: false,
+                render: (_value: unknown, row: StaticLease) => {
+                    const policy = policyFor(row);
+                    return (
+                        <div class={theme.table.cell}>
+                            <span class={theme.table.cellLabel}>
+                                {intl.getMessage('dhcp_smart_lease_column')}
+                            </span>
+                            <div class={theme.table.cellValueText}>
+                                <span data-testid={`static-lease-smart-${row.mac}`}>
+                                    {policy ? policy.template : '—'}
+                                </span>
+                            </div>
+                        </div>
+                    );
+                },
+            });
+        }
+
+        base.push({
             key: 'actions',
             header: {
                 text: '',
-                className: s.headerCell,
+                class: s.headerCell,
             },
             accessor: 'mac',
             sortable: false,
             width: 48,
             render: (_value: unknown, row: StaticLease) => {
                 const rowId = `${row.mac}-${row.ip}`;
+                const hasPolicy = !!policyFor(row);
                 return (
                     <div class={theme.table.cell}>
                         <div class={theme.table.cellValue}>
@@ -166,19 +218,44 @@ export const StaticLeasesTable = (props: Props) => {
                                 <Dropdown
                                     menu={
                                         <div class={theme.dropdown.menu}>
-                                            <div
+                                            <button
+                                                type="button"
                                                 class={theme.dropdown.item}
                                                 onClick={() => handleEdit(row)}
                                             >
                                                 {intl.getMessage('edit_table_action')}
-                                            </div>
-                                            <div
+                                            </button>
+                                            <button
+                                                type="button"
                                                 class={theme.dropdown.item}
-                                                onClick={() => handleRefresh()}
+                                                onClick={handleRefresh}
                                             >
                                                 {intl.getMessage('refresh_btn')}
-                                            </div>
-                                            <div
+                                            </button>
+                                            <Show when={showSmartColumn()}>
+                                                <button
+                                                    type="button"
+                                                    class={theme.dropdown.item}
+                                                    onClick={() => handleAssign(row)}
+                                                >
+                                                    {intl.getMessage(
+                                                        'dhcp_smart_assign_template',
+                                                    )}
+                                                </button>
+                                                <Show when={hasPolicy}>
+                                                    <button
+                                                        type="button"
+                                                        class={theme.dropdown.item}
+                                                        onClick={() => handleRemovePolicy(row)}
+                                                    >
+                                                        {intl.getMessage(
+                                                            'dhcp_smart_remove_policy',
+                                                        )}
+                                                    </button>
+                                                </Show>
+                                            </Show>
+                                            <button
+                                                type="button"
                                                 class={cn(
                                                     theme.dropdown.item,
                                                     theme.dropdown.item_danger,
@@ -186,7 +263,7 @@ export const StaticLeasesTable = (props: Props) => {
                                                 onClick={() => handleDelete(row)}
                                             >
                                                 {intl.getMessage('remove')}
-                                            </div>
+                                            </button>
                                         </div>
                                     }
                                     position="bottomRight"
@@ -210,8 +287,10 @@ export const StaticLeasesTable = (props: Props) => {
                     </div>
                 );
             },
-        },
-    ]);
+        });
+
+        return base;
+    };
 
     return (
         <Table

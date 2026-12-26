@@ -39,7 +39,7 @@ func TestDB(t *testing.T) {
 		GatewayIP:  netip.MustParseAddr("192.168.10.1"),
 		SubnetMask: netip.MustParseAddr("255.255.255.0"),
 		notify:     testNotify,
-	})
+	}, nil)
 	require.NoError(t, err)
 
 	s.srv6, err = newV6Server(V6ServerConf{})
@@ -123,7 +123,7 @@ func TestV4Server_badRange(t *testing.T) {
 				notify:     testNotify,
 			}
 
-			_, err := newV4Server(&conf)
+			_, err := newV4Server(&conf, nil)
 			testutil.AssertErrorMsg(t, tc.wantErrMsg, err)
 		})
 	}
