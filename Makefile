@@ -27,13 +27,20 @@ GOTELEMETRY = off
 GOTOOLCHAIN = go1.27.5
 GPG_KEY = devteam@adguard.com
 GPG_KEY_PASSPHRASE = not-a-real-password
-NPM = npm
-NPM_FLAGS = --prefix $(CLIENT_DIR)
-NPM_INSTALL_FLAGS = $(NPM_FLAGS) --quiet --no-progress
+PNPM = pnpm
+PNPM_FLAGS = --dir $(CLIENT_DIR)
+PNPM_INSTALL_FLAGS = --frozen-lockfile
 RACE = 0
 REVISION = $${REVISION:-$$(git rev-parse --short HEAD)}
 SIGN = 1
 VERSION = v0.0.0
+
+# Defaults for the `run` target.  ADGH_WORK_DIR is where AdGuard Home looks for
+# (and writes) its config and data; ADGH_CONFIG is the config path, resolved
+# against ADGH_WORK_DIR when not absolute.  If the config file does not exist,
+# AdGuard Home starts the first-run install wizard.
+ADGH_CONFIG = AdGuardHome.yaml
+ADGH_WORK_DIR = .
 
 # Macros for the build-release target.  If FRONTEND_PREBUILT is 0, the default,
 # the macro $(BUILD_RELEASE_DEPS_$(FRONTEND_PREBUILT)) expands into
@@ -101,14 +108,14 @@ build-release: $(BUILD_RELEASE_DEPS_$(FRONTEND_PREBUILT))
 pack-release:  ; $(ENV) "$(SHELL)" ./scripts/make/pack-release.sh
 
 .PHONY: js-build js-deps js-typecheck js-lint js-storybook js-storybook-build js-test js-test-e2e
-js-build:           ; $(NPM) $(NPM_FLAGS) run build-prod
-js-deps:            ; $(NPM) $(NPM_INSTALL_FLAGS) ci
-js-typecheck:       ; $(NPM) $(NPM_FLAGS) run typecheck
-js-lint:            ; $(NPM) $(NPM_FLAGS) run lint
-js-storybook:       ; $(NPM) $(NPM_FLAGS) run storybook
-js-storybook-build: ; $(NPM) $(NPM_FLAGS) run build-storybook
-js-test:            ; $(NPM) $(NPM_FLAGS) run test
-js-test-e2e:        ; $(NPM) $(NPM_FLAGS) run test:e2e
+js-build:           ; $(PNPM) $(PNPM_FLAGS) run build-prod
+js-deps:            ; $(PNPM) $(PNPM_FLAGS) install $(PNPM_INSTALL_FLAGS)
+js-typecheck:       ; $(PNPM) $(PNPM_FLAGS) run typecheck
+js-lint:            ; $(PNPM) $(PNPM_FLAGS) run lint
+js-storybook:       ; $(PNPM) $(PNPM_FLAGS) run storybook
+js-storybook-build: ; $(PNPM) $(PNPM_FLAGS) run build-storybook
+js-test:            ; $(PNPM) $(PNPM_FLAGS) run test
+js-test-e2e:        ; $(PNPM) $(PNPM_FLAGS) run test:e2e
 
 # TODO(a.garipov): Think about making RACE='1' the default for all targets.
 .PHONY: go-bench go-build go-deps go-env go-fuzz go-lint go-test go-upd-tools
@@ -120,6 +127,25 @@ go-fuzz:      ; $(ENV)          "$(SHELL)"    ./scripts/make/go-fuzz.sh
 go-lint:      ; $(ENV)          "$(SHELL)"    ./scripts/make/go-lint.sh
 go-test:      ; $(ENV) RACE='1' "$(SHELL)"    ./scripts/make/go-test.sh
 go-upd-tools: ; $(ENV)          "$(SHELL)"    ./scripts/make/go-upd-tools.sh
+
+# Run AdGuard Home against the local working directory for fast backend
+# iteration.  Builds the backend with a direct, cache-friendly `go build` that
+# skips the version/ldflags injection of the full `go-build` target, so it does
+# not rebuild the frontend.  The frontend is expected to be served by the
+# webpack dev server (see client_v2/AGENTS.md) or already embedded via a prior
+# `make build`.  Override the config or work directory with ADGH_CONFIG and
+# ADGH_WORK_DIR; use `make run-full` for the full scripted build.
+.PHONY: run run-full
+run:
+	$(ENV_MISC) "$(GO.MACRO)" build -o ./AdGuardHome .
+	$(ENV_MISC) ./AdGuardHome \
+		--config "$(ADGH_CONFIG)" \
+		--work-dir "$(ADGH_WORK_DIR)"
+
+run-full: go-build
+	$(ENV_MISC) ./AdGuardHome \
+		--config "$(ADGH_CONFIG)" \
+		--work-dir "$(ADGH_WORK_DIR)"
 
 .PHONY: go-check
 go-check: go-lint go-test

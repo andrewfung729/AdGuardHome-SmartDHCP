@@ -11,11 +11,13 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/AdguardTeam/AdGuardHome/internal/aghnet"
 	"github.com/AdguardTeam/AdGuardHome/internal/configmgr"
 	"github.com/AdguardTeam/AdGuardHome/internal/dhcpsvc"
+	"github.com/AdguardTeam/AdGuardHome/internal/smartdhcp"
 	"github.com/AdguardTeam/golibs/errors"
 	"github.com/AdguardTeam/golibs/log"
 	"github.com/AdguardTeam/golibs/netutil"
@@ -58,6 +60,21 @@ type v4Server struct {
 
 	// ipIndex is an index of leases by their IP addresses.
 	ipIndex map[netip.Addr]*dhcpsvc.Lease
+
+	// smartConf is the runtime-only Smart DHCP configuration.  It is not
+	// serialized.  It is nil when Smart DHCP is not configured.
+	smartConf *smartdhcp.Config
+
+	// smartManager holds the current immutable Smart DHCP resolver.  It is nil
+	// while leases are loading or when Smart DHCP is disabled or invalid.  The
+	// packet path loads it atomically and never observes a partially built
+	// manager.
+	smartManager atomic.Pointer[smartdhcp.Manager]
+
+	// smartValid reports whether the last rebuild of the Smart DHCP Manager
+	// succeeded.  It is false when the installed Smart DHCP configuration is
+	// semantically invalid.  It must be read and written with leasesLock held.
+	smartValid bool
 }
 
 func (s *v4Server) enabled() (ok bool) {
@@ -710,7 +727,7 @@ func (s *v4Server) commitLease(l *dhcpsvc.Lease, hostname string) {
 		l.Hostname = hostname
 	}
 
-	l.Expiry = time.Now().Add(s.conf.leaseTime)
+	l.Expiry = time.Now().Add(s.leaseDuration(l.HWAddr))
 	if prev != "" && prev != l.Hostname {
 		delete(s.hostsIndex, prev)
 	}
@@ -1043,7 +1060,7 @@ func (s *v4Server) handleDecline(req, resp *dhcpv4.DHCPv4) (err error) {
 	}
 
 	newLease.Hostname = oldLease.Hostname
-	newLease.Expiry = time.Now().Add(s.conf.leaseTime)
+	newLease.Expiry = time.Now().Add(s.leaseDuration(mac))
 
 	err = s.addLease(newLease)
 	if err != nil {
@@ -1262,6 +1279,67 @@ func (s *v4Server) updateOptions(req, resp *dhcpv4.DHCPv4) {
 			delete(resp.Options, code)
 		}
 	}
+
+	// Apply Smart DHCP last, so the selected DHCP Client Template's Options 3,
+	// 6, and 51 take precedence over the global values.  Only OFFER and ACK
+	// messages are affected.
+	s.applySmartDHCP(req, resp)
+}
+
+// applySmartDHCP overwrites Options 3 (gateway), 6 (DNS), and 51 (lease
+// duration) with the Smart DHCP resolution for the request's MAC, but only for
+// OFFER and ACK messages and only when an enabled Manager is installed.  It
+// leaves all other options untouched.
+func (s *v4Server) applySmartDHCP(req, resp *dhcpv4.DHCPv4) {
+	manager := s.smartManager.Load()
+	if manager == nil || !isOfferOrAck(resp) {
+		return
+	}
+
+	resolution, ok := manager.Resolve(req.ClientHWAddr)
+	if !ok {
+		return
+	}
+
+	applySmartOptions(resp, resolution)
+}
+
+// leaseDuration returns the advertised duration for a dynamic lease, or the
+// global duration when the client has no active policy.
+func (s *v4Server) leaseDuration(mac net.HardwareAddr) time.Duration {
+	manager := s.smartManager.Load()
+	if manager != nil {
+		if resolution, ok := manager.Resolve(mac); ok {
+			return resolution.LeaseDuration
+		}
+	}
+
+	return s.conf.leaseTime
+}
+
+// isOfferOrAck reports whether resp is a DHCPOFFER or DHCPACK message.  The
+// guard protects the Smart DHCP adapter if the call order in handle changes.
+func isOfferOrAck(resp *dhcpv4.DHCPv4) bool {
+	switch resp.MessageType() {
+	case dhcpv4.MessageTypeOffer, dhcpv4.MessageTypeAck:
+		return true
+	default:
+		return false
+	}
+}
+
+// applySmartOptions writes the Smart DHCP Resolution's gateway, DNS, and lease
+// duration into resp using UpdateOption, so each replaced code appears once.
+func applySmartOptions(resp *dhcpv4.DHCPv4, r smartdhcp.Resolution) {
+	resp.UpdateOption(dhcpv4.OptRouter(r.DefaultGateway.AsSlice()))
+
+	dns := make([]net.IP, 0, len(r.DNSServers))
+	for _, addr := range r.DNSServers {
+		dns = append(dns, net.IP(addr.AsSlice()))
+	}
+	resp.UpdateOption(dhcpv4.OptDNS(dns...))
+
+	resp.UpdateOption(dhcpv4.OptIPAddressLeaseTime(r.LeaseDuration))
 }
 
 // client(0.0.0.0:68) -> (Request:ClientMAC,Type=Discover,ClientID,ReqIP,HostName) -> server(255.255.255.255:67)
@@ -1426,11 +1504,12 @@ func (s *v4Server) Stop() (err error) {
 	return nil
 }
 
-// newV4Server creates a new IPv4 DHCP server.  conf must not be nil.
-func newV4Server(conf *V4ServerConf) (srv *v4Server, err error) {
+// Create DHCPv4 server
+func newV4Server(conf *V4ServerConf, smartConf *smartdhcp.Config) (srv *v4Server, err error) {
 	s := &v4Server{
 		hostsIndex: map[string]*dhcpsvc.Lease{},
 		ipIndex:    map[netip.Addr]*dhcpsvc.Lease{},
+		smartConf:  smartConf,
 	}
 
 	err = conf.Validate()
@@ -1455,5 +1534,89 @@ func newV4Server(conf *V4ServerConf) (srv *v4Server, err error) {
 
 	s.prepareOptions()
 
+	// Build the initial Smart DHCP Manager so the server starts with either a
+	// valid manager or global behavior.
+	s.rebuildSmartManager()
+
 	return s, nil
+}
+
+// rebuildSmartManager builds and publishes a new Smart DHCP Manager from the
+// current Smart DHCP configuration.  It must be called with leasesLock held,
+// or during server creation before the server is shared.  A semantic
+// validation failure logs the error and leaves the previous Manager in place;
+// at startup, no Manager means global DHCP behavior.  A disabled
+// configuration clears the Manager.
+func (s *v4Server) rebuildSmartManager() {
+	if s.smartConf == nil {
+		s.smartValid = true
+		s.smartManager.Store(nil)
+
+		return
+	}
+
+	manager, err := smartdhcp.New(s.smartConf)
+	if err != nil {
+		log.Error("dhcpv4: smart dhcp configuration: %s", err)
+
+		// Leave the previous Manager in place but record that the current
+		// configuration is invalid so the status endpoint can report it.
+		s.smartValid = false
+
+		return
+	}
+
+	s.smartValid = true
+
+	if !s.smartConf.Enabled {
+		s.smartManager.Store(nil)
+
+		return
+	}
+
+	s.smartManager.Store(manager)
+}
+
+// smartSnapshot returns a consistent point-in-time copy of the installed
+// Smart DHCP configuration and the runtime validity flag.  It is safe for
+// concurrent use.
+func (s *v4Server) smartSnapshot() (snap smartSnapshot) {
+	s.leasesLock.Lock()
+	defer s.leasesLock.Unlock()
+
+	if s.smartConf != nil {
+		snap.config = cloneSmartConfig(*s.smartConf)
+		snap.enabled = s.smartConf.Enabled
+	} else {
+		snap.enabled = false
+	}
+
+	snap.valid = s.smartValid
+
+	return snap
+}
+
+// applySmartConfig replaces the installed Smart DHCP configuration with cfg
+// and rebuilds the runtime Manager.  It is safe for concurrent use.  A
+// semantically invalid cfg is rejected without changing the installed
+// configuration or the runtime Manager.
+func (s *v4Server) applySmartConfig(cfg smartdhcp.Config) (err error) {
+	s.leasesLock.Lock()
+	defer s.leasesLock.Unlock()
+
+	if err = cfg.Validate(); err != nil {
+		return err
+	}
+
+	if s.smartConf == nil {
+		// No Smart DHCP subtree has ever been installed; allocate one that the
+		// runtime and the status endpoint share with s.conf.Smart.
+		s.smartConf = &cfg
+	} else {
+		*s.smartConf = cloneSmartConfig(cfg)
+	}
+
+	s.rebuildSmartManager()
+
+	return nil
 }

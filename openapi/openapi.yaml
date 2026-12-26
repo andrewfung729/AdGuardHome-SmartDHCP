@@ -567,6 +567,56 @@
               'schema':
                 '$ref': '#/components/schemas/Error'
           'description': 'Not implemented (for example, on Windows).'
+  '/dhcp/smart/status':
+    'get':
+      'tags':
+      - 'dhcp'
+      - 'smart-dhcp'
+      'operationId': 'dhcpSmartStatus'
+      'summary': 'Gets the Smart DHCP configuration and validation status'
+      'responses':
+        '200':
+          'description': 'OK.'
+          'content':
+            'application/json':
+              'schema':
+                '$ref': '#/components/schemas/SmartDhcpStatus'
+        '500':
+          'content':
+            'application/json':
+              'schema':
+                '$ref': '#/components/schemas/Error'
+          'description': 'Not implemented (for example, on Windows).'
+  '/dhcp/smart/set_config':
+    'post':
+      'tags':
+      - 'dhcp'
+      - 'smart-dhcp'
+      'operationId': 'dhcpSmartSetConfig'
+      'summary': >
+        Validates and installs the full Smart DHCP configuration.  A
+        semantically invalid configuration is rejected and the previous
+        configuration is left in place.
+      'requestBody':
+        'content':
+          'application/json':
+            'schema':
+              '$ref': '#/components/schemas/SmartDhcpConfig'
+      'responses':
+        '200':
+          'description': 'OK.'
+        '400':
+          'content':
+            'application/json':
+              'schema':
+                '$ref': '#/components/schemas/Error'
+          'description': 'Semantically invalid Smart DHCP configuration.'
+        '501':
+          'content':
+            'application/json':
+              'schema':
+                '$ref': '#/components/schemas/Error'
+          'description': 'Not implemented (for example, on Windows).'
   '/filtering/status':
     'get':
       'tags':
@@ -1963,6 +2013,97 @@
           'type': 'array'
           'items':
             '$ref': '#/components/schemas/DhcpStaticLease'
+    'SmartDhcpConfig':
+      'type': 'object'
+      'description': >
+        Smart DHCP configuration subtree.  When enabled and valid, advertises
+        per-device DHCP Client Template values for DNS Server Override,
+        Gateway, and Lease Duration in OFFER and ACK messages.  When absent or
+        disabled, existing global DHCP behavior is unchanged.
+      'properties':
+        'enabled':
+          'type': 'boolean'
+          'description': >
+            Switches Smart DHCP on.  When false, the templates and policies are
+            not applied and global DHCP behavior is preserved.
+        'templates':
+          'type': 'array'
+          'items':
+            '$ref': '#/components/schemas/SmartDhcpClientTemplate'
+        'policies':
+          'type': 'array'
+          'items':
+            '$ref': '#/components/schemas/SmartDhcpPolicy'
+    'SmartDhcpClientTemplate':
+      'type': 'object'
+      'description': >
+        A named, reusable DHCP Client Template defining DNS Server Override,
+        Gateway, and Lease Duration.
+      'required':
+      - 'id'
+      - 'dns_servers'
+      - 'default_gateway'
+      - 'lease_duration'
+      'properties':
+        'id':
+          'type': 'string'
+          'description': 'Unique, non-empty template identifier.'
+          'example': 'home'
+        'dns_servers':
+          'type': 'array'
+          'description': >
+            Non-empty, duplicate-free list of IPv4 DNS Server Overrides
+            advertised as DHCP Option 6.
+          'items':
+            'type': 'string'
+            'example': '192.168.1.1'
+        'default_gateway':
+          'type': 'string'
+          'description': 'IPv4 default gateway advertised as DHCP Option 3.'
+          'example': '192.168.1.1'
+        'lease_duration':
+          'type': 'integer'
+          'description': >
+            Positive whole-second lease duration advertised as DHCP Option 51.
+          'example': 86400
+    'SmartDhcpPolicy':
+      'type': 'object'
+      'description': >
+        A Device DHCP Policy mapping a MAC address to a DHCP Client
+        Template.
+      'required':
+      - 'mac'
+      - 'template'
+      'properties':
+        'mac':
+          'type': 'string'
+          'description': 'Canonical MAC address of the device.'
+          'example': 'aa:bb:cc:dd:ee:ff'
+        'template':
+          'type': 'string'
+          'description': 'The referenced DHCP Client Template ID.'
+          'example': 'vpn'
+    'SmartDhcpStatus':
+      'type': 'object'
+      'description': >
+        Smart DHCP configuration and runtime status.
+      'properties':
+        'enabled':
+          'type': 'boolean'
+        'valid':
+          'type': 'boolean'
+          'description': >
+            Whether the installed Smart DHCP configuration is semantically
+            valid.  When false, Smart DHCP is disabled and global DHCP behavior
+            is preserved.
+        'templates':
+          'type': 'array'
+          'items':
+            '$ref': '#/components/schemas/SmartDhcpClientTemplate'
+        'policies':
+          'type': 'array'
+          'items':
+            '$ref': '#/components/schemas/SmartDhcpPolicy'
     'NetInterfaces':
       'type': 'object'
       'description': >

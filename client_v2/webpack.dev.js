@@ -9,21 +9,46 @@ const ZERO_HOST = '0.0.0.0';
 const LOCALHOST = '127.0.0.1';
 const DEFAULT_PORT = 80;
 
+// importConfig reads the AdGuard Home YAML config and returns the web UI bind
+// host and port.  The current schema (v23+) stores these in "http.address" as a
+// single "host:port" string; older configs used top-level "bind_host" and
+// "bind_port", which are kept as a fallback.
 const importConfig = () => {
+    const fallback = {
+        bind_host: ZERO_HOST,
+        bind_port: DEFAULT_PORT,
+    };
+
+    let doc;
     try {
-        const doc = yaml.load(fs.readFileSync('../AdguardHome.yaml', 'utf8'));
-        const { bind_host, bind_port } = doc;
-        return {
-            bind_host,
-            bind_port,
-        };
+        doc = yaml.load(fs.readFileSync('../AdGuardHome.yaml', 'utf8'));
     } catch (e) {
         console.error(e);
-        return {
-            bind_host: ZERO_HOST,
-            bind_port: DEFAULT_PORT,
-        };
+        return fallback;
     }
+
+    if (!doc) {
+        return fallback;
+    }
+
+    // Prefer the current "http.address" form ("host:port").
+    const httpAddr = doc?.http?.address;
+    if (typeof httpAddr === 'string' && httpAddr !== '') {
+        const lastColon = httpAddr.lastIndexOf(':');
+        if (lastColon > 0) {
+            const host = httpAddr.slice(0, lastColon);
+            const port = Number(httpAddr.slice(lastColon + 1));
+            if (host !== '' && port > 0) {
+                return { bind_host: host, bind_port: port };
+            }
+        }
+    }
+
+    // Fall back to the legacy top-level fields.
+    return {
+        bind_host: doc.bind_host,
+        bind_port: doc.bind_port,
+    };
 };
 
 const getDevServerConfig = (proxyUrl = BASE_URL) => {
@@ -38,9 +63,12 @@ const getDevServerConfig = (proxyUrl = BASE_URL) => {
         open: true,
         host: devServerHost,
         port: devServerPort,
-        proxy: {
-            [proxyUrl]: `http://${devServerHost}:${port}`,
-        },
+        proxy: [
+            {
+                context: [`/${proxyUrl}`],
+                target: `http://${devServerHost}:${port}`,
+            },
+        ],
     };
 };
 
